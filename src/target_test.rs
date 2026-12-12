@@ -154,10 +154,10 @@ fn test_can_place_scope_matches_supports_and_supported_components() {
 }
 
 #[test]
-fn test_placement_location_none_iff_cannot_place_scope() {
+fn test_placement_location_requires_supported_scope_and_available_root() {
     // original_name を付けて Skill の「元名必須」経路も配置可にする。
     // can_place_scope が false なら placement_location は必ず None。
-    // true なら（データ不足以外の理由で）Some。両者の乖離を禁止する。
+    // Personal はターゲットが対応していても、ルートが未解決なら配置しない。
     let origin = PluginOrigin::from_marketplace("official", "plugin");
     let project_root = Path::new("/project");
     for target in all_targets() {
@@ -169,7 +169,9 @@ fn test_placement_location_none_iff_cannot_place_scope() {
                     scope: PlacementScope::new(scope),
                     project: ProjectContext::new(project_root),
                 };
-                let can_place = target.can_place_scope(kind, scope);
+                let root_available =
+                    scope == Scope::Project || target.kind().personal_base().is_some();
+                let can_place = root_available && target.can_place_scope(kind, scope);
                 let location = target.placement_location(&ctx);
                 assert_eq!(
                     location.is_some(),

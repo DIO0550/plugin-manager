@@ -43,7 +43,9 @@ fn opencode_bases() {
     let home = Path::new("/home/u");
     let root = Path::new("/proj");
     assert_eq!(
-        TargetKind::OpenCode.personal_base(home),
+        TargetKind::OpenCode
+            .personal_base_with_home(Some(home))
+            .unwrap(),
         home.join(".config").join("opencode")
     );
     assert_eq!(
@@ -53,7 +55,9 @@ fn opencode_bases() {
 
     std::env::set_var("XDG_CONFIG_HOME", "/xdg/config");
     assert_eq!(
-        TargetKind::OpenCode.personal_base(home),
+        TargetKind::OpenCode
+            .personal_base_with_home(Some(home))
+            .unwrap(),
         Path::new("/xdg/config/opencode")
     );
 

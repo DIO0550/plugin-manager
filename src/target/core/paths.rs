@@ -3,60 +3,45 @@
 use crate::component::Scope;
 use crate::env::EnvVar;
 use crate::placement_names::OPENCODE_PERSONAL_PARENT;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// ホームディレクトリを返す。
-///
-/// `HOME` 環境変数を参照する。以下はすべて「未設定相当」として扱い、
-/// **shell 展開されない literal `"~"`** を返すフォールバックにとどめる:
-///
-/// - `HOME` が未設定
-/// - `HOME=""`（空文字）
-/// - `HOME="   "`（空白のみ）
-///
-/// これにより、`HOME=""` が空 `PathBuf` として伝播し personal scope が
-/// CWD 配下（例: `./.codex`）に解決される事故を防ぐ（`plugin::cleanup::
-/// cleanup_plugin_directories` の HOME 正規化と同一方針）。
-/// ただし literal `"~"` を返すフォールバック自体はこれまでどおり残すので、
-/// `HOME` が欠落した環境では呼び出し側が `./~/...` のような相対パスを
-/// 作ってしまう可能性がある。`HOME` が確実に設定されている前提で使うこと。
-pub(crate) fn home_dir() -> PathBuf {
-    std::env::var("HOME")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("~"))
+/// 配置とクリーンアップで共用する。PLM_HOME は状態保存専用であり、
+/// HOME が無効でも相対パス（リテラルの `~` を含む）には置き換えない。
+pub(crate) fn home_dir() -> Option<PathBuf> {
+    absolute_home(std::env::var_os("HOME")?)
 }
 
-/// Scope に応じた base ディレクトリを返す。
-///
-/// - `Personal`: `home_dir().join(personal_subdir)`
-/// - `Project`: `project_root.join(project_subdir)`
+fn absolute_home(raw: OsString) -> Option<PathBuf> {
+    let home = match raw.to_str() {
+        Some(value) => PathBuf::from(value.trim()),
+        // 非 UTF-8 の絶対パスも OS の表現のまま維持する。
+        None => PathBuf::from(raw),
+    };
+    home.is_absolute().then_some(home)
+}
+
+/// Personal のルートを解決できない場合も Project の配置先には影響させない。
 pub(crate) fn base_dir(
     scope: Scope,
     project_root: &Path,
     personal_subdir: &str,
     project_subdir: &str,
-) -> PathBuf {
+) -> Option<PathBuf> {
     match scope {
-        Scope::Personal => home_dir().join(personal_subdir),
-        Scope::Project => project_root.join(project_subdir),
+        Scope::Personal => Some(home_dir()?.join(personal_subdir)),
+        Scope::Project => Some(project_root.join(project_subdir)),
     }
 }
 
-/// `$XDG_CONFIG_HOME/<child>`。未設定・空・空白のみ・相対パスなら `home/.config/<child>`。
-///
-/// XDG Base Directory では相対パスは無効なので無視する。相対値を受理すると
-/// cleanup がカレントディレクトリ配下を削除し得る。
-pub(crate) fn xdg_config_child(home: &Path, child: &str) -> PathBuf {
-    if let Some(xdg) = EnvVar::get("XDG_CONFIG_HOME").filter(|s| !s.trim().is_empty()) {
-        let path = PathBuf::from(xdg.trim());
-        if path.is_absolute() {
-            return path.join(child);
-        }
-    }
-    home.join(OPENCODE_PERSONAL_PARENT).join(child)
+/// 有効な XDG_CONFIG_HOME は HOME がなくても使用できる。
+/// 相対値は無視し、HOME も使えない場合は配置先なしとする。
+pub(crate) fn xdg_config_child(home: Option<&Path>, child: &str) -> Option<PathBuf> {
+    let config = EnvVar::get("XDG_CONFIG_HOME")
+        .map(|value| PathBuf::from(value.trim()))
+        .filter(|path| path.is_absolute())
+        .or_else(|| home.map(|dir| dir.join(OPENCODE_PERSONAL_PARENT)))?;
+    Some(config.join(child))
 }
 
 #[cfg(test)]

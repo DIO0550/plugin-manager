@@ -30,7 +30,7 @@ pub use model::{
     PlacedComponent, PlacedRef, SyncAction, SyncFailure, SyncOptions, SyncOutcome, SyncableKind,
 };
 
-use crate::component::{convert, ComponentKind};
+use crate::component::{convert, ComponentKind, Scope};
 use crate::error::Result;
 use endpoint::Endpoint;
 use std::collections::HashMap;
@@ -50,7 +50,20 @@ pub fn sync(
     dest: &SyncDestination,
     options: &SyncOptions,
 ) -> Result<SyncOutcome> {
-    sync_with_fs(source, dest, options, &RealFs)
+    // 片側のルートが未解決のとき、空の同期元として扱うと相手側を全削除してしまう。
+    let endpoints = [Endpoint::Source(source), Endpoint::Destination(dest)];
+    if options.scope == Some(Scope::Project) || endpoints.iter().all(Endpoint::has_personal_root) {
+        return sync_with_fs(source, dest, options, &RealFs);
+    }
+    if options.scope == Some(Scope::Personal) {
+        return Ok(SyncOutcome {
+            dry_run: options.dry_run,
+            ..SyncOutcome::default()
+        });
+    }
+
+    let project_only = options.clone().with_scope(Scope::Project);
+    sync_with_fs(source, dest, &project_only, &RealFs)
 }
 
 /// テスト用エントリポイント（FileSystem を注入）

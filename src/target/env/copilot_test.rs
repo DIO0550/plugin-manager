@@ -47,6 +47,7 @@ fn test_copilot_placement_location_skill_personal() {
 
     assert!(location.is_dir());
     let expected = crate::target::paths::home_dir()
+        .unwrap()
         .join(".copilot")
         .join("skills")
         .join("my-skill");

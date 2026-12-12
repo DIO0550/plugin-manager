@@ -67,6 +67,10 @@ impl<'a> Endpoint<'a> {
         self.binding().name()
     }
 
+    pub(super) fn has_personal_root(&self) -> bool {
+        self.binding().target().kind().personal_base().is_some()
+    }
+
     /// Command フォーマット（`binding()` 経由で `TargetBinding` に集約）
     pub(super) fn command_format(&self) -> CommandFormat {
         self.binding().command_format()

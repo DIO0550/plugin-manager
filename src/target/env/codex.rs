@@ -43,8 +43,8 @@ impl CodexTarget {
     }
 
     /// スコープに応じた `config.toml` のフルパスを返す。
-    pub(crate) fn config_toml_path(scope: Scope, project_root: &Path) -> PathBuf {
-        LAYOUT.env_root(scope, project_root).join(CONFIG_FILE)
+    pub(crate) fn config_toml_path(scope: Scope, project_root: &Path) -> Option<PathBuf> {
+        Some(LAYOUT.env_root(scope, project_root)?.join(CONFIG_FILE))
     }
 
     /// Codex は 1 スコープにつき単一の `hooks.json` を読むため、複数 Hook を
@@ -136,7 +136,10 @@ impl Target for CodexTarget {
         crate::install::record_codex_hook_ownership(plugin_root, deployed_path);
 
         if enable_feature_flag {
-            let config_path = Self::config_toml_path(context.scope(), context.project_root());
+            let Some(config_path) = Self::config_toml_path(context.scope(), context.project_root())
+            else {
+                return outcome;
+            };
             match apply_codex_hooks_flag(&config_path) {
                 Ok(ffo) => outcome.feature_flags.push(ffo),
                 Err(e) => {

@@ -3,14 +3,13 @@
 //! Hooks は JS/TS Plugin モデルのため対象外。
 
 use crate::component::{ComponentKind, PlacementContext};
-use crate::placement_names::{OPENCODE_PERSONAL_CHILD, OPENCODE_PROJECT_SUBDIR};
-use crate::target::paths::{home_dir, xdg_config_child};
+use crate::placement_names::OPENCODE_PROJECT_SUBDIR;
 use crate::target::scope_support::capabilities;
 use crate::target::{
     impl_target_layout, FileSuffixStyle, HookLayout, InstructionPlacement, PersonalRoot,
     PostPlaceOutcome, SkillDirName, Target, TargetKind, TargetLayout,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) const LAYOUT: TargetLayout = TargetLayout {
     kind: TargetKind::OpenCode,
@@ -37,11 +36,6 @@ impl OpenCodeTarget {
         Self
     }
 
-    /// Personal ルート（`$XDG_CONFIG_HOME/opencode`、未設定時 `~/.config/opencode`）。
-    pub(crate) fn personal_root() -> PathBuf {
-        personal_root_from_env(&home_dir())
-    }
-
     pub fn skill_overwrite_error(target_path: &Path, plugin_root: &Path) -> Option<String> {
         if !Self::path_conflicts_with_unowned(target_path, plugin_root) {
             return None;
@@ -62,11 +56,6 @@ impl OpenCodeTarget {
             .unwrap_or(false);
         !already_owned
     }
-}
-
-/// `$XDG_CONFIG_HOME/opencode`（未設定・空・相対パス時は `home/.config/opencode`）。
-fn personal_root_from_env(home: &Path) -> PathBuf {
-    xdg_config_child(home, OPENCODE_PERSONAL_CHILD)
 }
 
 impl Default for OpenCodeTarget {

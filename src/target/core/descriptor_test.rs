@@ -38,7 +38,10 @@ fn gemini_env_root_and_flattened_skill() {
         .find(|l| l.kind == TargetKind::GeminiCli)
         .unwrap();
     let root = Path::new("/proj");
-    assert_eq!(layout.env_root(Scope::Project, root), root.join(".gemini"));
+    assert_eq!(
+        layout.env_root(Scope::Project, root),
+        Some(root.join(".gemini"))
+    );
     assert!(layout.allows(ComponentKind::Skill, Scope::Personal));
     assert!(!layout.allows(ComponentKind::Agent, Scope::Project));
 }

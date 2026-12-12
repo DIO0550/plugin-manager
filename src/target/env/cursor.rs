@@ -90,11 +90,12 @@ impl CursorTarget {
         scope: Scope,
         project_root: &Path,
         flattened_name: &str,
-    ) -> PathBuf {
-        LAYOUT
-            .env_root(scope, project_root)
-            .join(ComponentKind::Skill.plural())
-            .join(flattened_name)
+    ) -> Option<PathBuf> {
+        let base = LAYOUT.env_root(scope, project_root)?;
+        Some(
+            base.join(ComponentKind::Skill.plural())
+                .join(flattened_name),
+        )
     }
 
     pub fn remove_legacy_flattened_skill_dir(
@@ -103,7 +104,10 @@ impl CursorTarget {
         flattened_name: &str,
         current_path: &Path,
     ) -> bool {
-        let legacy = Self::legacy_flattened_skill_path(scope, project_root, flattened_name);
+        let Some(legacy) = Self::legacy_flattened_skill_path(scope, project_root, flattened_name)
+        else {
+            return false;
+        };
         if !legacy.exists() || legacy == current_path {
             return false;
         }
@@ -209,11 +213,13 @@ impl Target for CursorTarget {
             return Ok(vec![]);
         }
 
-        let legacy_path = Self::legacy_flattened_skill_path(
+        let Some(legacy_path) = Self::legacy_flattened_skill_path(
             context.scope(),
             context.project_root(),
             context.name(),
-        );
+        ) else {
+            return Ok(vec![]);
+        };
         if !legacy_path.exists() {
             return Ok(vec![]);
         }
