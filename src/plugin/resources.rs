@@ -9,7 +9,7 @@ use crate::placement_names::{
 };
 use crate::plugin::{PluginManifest, PluginName};
 use crate::scan::{list_plugin_resources, PluginResourceEntry};
-use crate::target::{paths::home_dir, TargetKind};
+use crate::target::TargetKind;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +47,9 @@ impl<'a> PluginResources<'a> {
         scope: Scope,
         project_root: &Path,
     ) -> Result<Option<PathBuf>> {
-        let dest = self.target_root(target_kind, scope, project_root);
+        let Some(dest) = self.target_root(target_kind, scope, project_root) else {
+            return Ok(None);
+        };
         let entries = self.list();
 
         if entries.is_empty() {
@@ -98,7 +100,9 @@ impl<'a> PluginResources<'a> {
         scope: Scope,
         project_root: &Path,
     ) -> Result<Option<PathBuf>> {
-        let dest = self.target_root(target_kind, scope, project_root);
+        let Some(dest) = self.target_root(target_kind, scope, project_root) else {
+            return Ok(None);
+        };
         if fs.exists(&dest) {
             fs.remove(&dest)?;
             return Ok(Some(dest));
@@ -114,12 +118,17 @@ impl<'a> PluginResources<'a> {
         )
     }
 
-    fn target_root(&self, target_kind: TargetKind, scope: Scope, project_root: &Path) -> PathBuf {
+    fn target_root(
+        &self,
+        target_kind: TargetKind,
+        scope: Scope,
+        project_root: &Path,
+    ) -> Option<PathBuf> {
         let base = match scope {
-            Scope::Personal => target_kind.personal_base(&home_dir()),
+            Scope::Personal => target_kind.personal_base()?,
             Scope::Project => target_kind.project_base(project_root),
         };
-        base.join(PLUGIN_RESOURCES_SUBDIR).join(self.name.as_str())
+        Some(base.join(PLUGIN_RESOURCES_SUBDIR).join(self.name.as_str()))
     }
 
     fn exclusion_paths(&self) -> HashSet<PathBuf> {

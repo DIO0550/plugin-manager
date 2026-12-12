@@ -137,7 +137,9 @@ fn deploy_replace_removes_stale_resource_files() {
 
     let manifest = sample_manifest("p");
     let resources = PluginResources::new(&plugin_root, &manifest).unwrap();
-    let dest = resources.target_root(TargetKind::Cursor, Scope::Project, &project);
+    let dest = resources
+        .target_root(TargetKind::Cursor, Scope::Project, &project)
+        .unwrap();
     fs::create_dir_all(dest.join("references")).unwrap();
     fs::write(dest.join("references/stale.md"), "stale\n").unwrap();
 
@@ -188,7 +190,9 @@ fn remove_deletes_root() {
     fs::create_dir_all(&project).unwrap();
     let manifest = sample_manifest("spec-plugin");
     let resources = PluginResources::new(&plugin_root, &manifest).unwrap();
-    let dest = resources.target_root(TargetKind::Codex, Scope::Project, &project);
+    let dest = resources
+        .target_root(TargetKind::Codex, Scope::Project, &project)
+        .unwrap();
     fs::create_dir_all(dest.join("references")).unwrap();
     fs::write(dest.join("references/a.md"), "a\n").unwrap();
 

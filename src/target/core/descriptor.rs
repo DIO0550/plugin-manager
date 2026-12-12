@@ -90,11 +90,11 @@ pub(crate) struct TargetLayout {
 }
 
 impl PersonalRoot {
-    fn resolve(self) -> PathBuf {
+    fn resolve(self) -> Option<PathBuf> {
         match self {
-            Self::HomeSubdir(subdir) => home_dir().join(subdir),
-            Self::HomeNested { parent, child } => home_dir().join(parent).join(child),
-            Self::XdgConfig => xdg_config_child(&home_dir(), OPENCODE_PERSONAL_CHILD),
+            Self::HomeSubdir(subdir) => Some(home_dir()?.join(subdir)),
+            Self::HomeNested { parent, child } => Some(home_dir()?.join(parent).join(child)),
+            Self::XdgConfig => xdg_config_child(home_dir().as_deref(), OPENCODE_PERSONAL_CHILD),
         }
     }
 }
@@ -136,10 +136,10 @@ impl TargetLayout {
         self.capabilities.allows(kind, scope)
     }
 
-    pub(crate) fn env_root(&self, scope: Scope, project_root: &Path) -> PathBuf {
+    pub(crate) fn env_root(&self, scope: Scope, project_root: &Path) -> Option<PathBuf> {
         match scope {
             Scope::Personal => self.personal_root.resolve(),
-            Scope::Project => project_root.join(self.project_subdir),
+            Scope::Project => Some(project_root.join(self.project_subdir)),
         }
     }
 
@@ -152,7 +152,7 @@ impl TargetLayout {
         if !self.allows(kind, scope) {
             return None;
         }
-        let base = self.env_root(scope, context.project_root());
+        let base = self.env_root(scope, context.project_root())?;
         match kind {
             ComponentKind::Skill => self.skill_location(&base, context),
             ComponentKind::Agent => {
@@ -177,7 +177,9 @@ impl TargetLayout {
         if !self.allows(kind, scope) {
             return Ok(vec![]);
         }
-        let base = self.env_root(scope, project_root);
+        let Some(base) = self.env_root(scope, project_root) else {
+            return Ok(vec![]);
+        };
         match kind {
             ComponentKind::Instruction => Ok(self.list_instruction(scope, project_root, &base)),
             ComponentKind::Skill => self.list_skills(&base),

@@ -289,7 +289,9 @@ fn personal_root_prefers_xdg_over_home() {
     guard.set("XDG_CONFIG_HOME", "/custom/xdg");
 
     assert_eq!(
-        OpenCodeTarget::personal_root(),
+        LAYOUT
+            .env_root(Scope::Personal, Path::new("/project"))
+            .unwrap(),
         Path::new("/custom/xdg/opencode")
     );
 }

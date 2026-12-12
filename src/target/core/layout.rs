@@ -34,21 +34,26 @@ impl TargetKind {
         }
     }
 
-    /// Personal スコープの環境ルートを `home` 配下に解決する。
-    pub fn personal_base(self, home: &Path) -> PathBuf {
+    /// プラグインリソースと旧階層のルート。OpenCode は HOME がなくても
+    /// 有効な XDG_CONFIG_HOME を使える。
+    pub(crate) fn personal_base(self) -> Option<PathBuf> {
+        self.personal_base_with_home(super::paths::home_dir().as_deref())
+    }
+
+    fn personal_base_with_home(self, home: Option<&Path>) -> Option<PathBuf> {
         match self {
-            TargetKind::Codex => home.join(placement_names::CODEX_SUBDIR),
-            TargetKind::Copilot => home.join(placement_names::COPILOT_PERSONAL_SUBDIR),
-            TargetKind::Antigravity => home
-                .join(placement_names::ANTIGRAVITY_PERSONAL_PARENT)
-                .join(placement_names::ANTIGRAVITY_PERSONAL_CHILD),
-            TargetKind::GeminiCli => home.join(placement_names::GEMINI_SUBDIR),
-            TargetKind::Cursor => home.join(placement_names::CURSOR_SUBDIR),
-            // XDG_CONFIG_HOME を尊重（#418）
-            TargetKind::OpenCode => super::paths::xdg_config_child(
-                home,
-                crate::placement_names::OPENCODE_PERSONAL_CHILD,
+            TargetKind::Codex => Some(home?.join(placement_names::CODEX_SUBDIR)),
+            TargetKind::Copilot => Some(home?.join(placement_names::COPILOT_PERSONAL_SUBDIR)),
+            TargetKind::Antigravity => Some(
+                home?
+                    .join(placement_names::ANTIGRAVITY_PERSONAL_PARENT)
+                    .join(placement_names::ANTIGRAVITY_PERSONAL_CHILD),
             ),
+            TargetKind::GeminiCli => Some(home?.join(placement_names::GEMINI_SUBDIR)),
+            TargetKind::Cursor => Some(home?.join(placement_names::CURSOR_SUBDIR)),
+            TargetKind::OpenCode => {
+                super::paths::xdg_config_child(home, placement_names::OPENCODE_PERSONAL_CHILD)
+            }
         }
     }
 
@@ -70,15 +75,20 @@ impl TargetKind {
         home: Option<&Path>,
         project_root: &Path,
     ) -> Vec<(PathBuf, &'static str)> {
+        // HOME がない場合は XDG_CONFIG_HOME の設定にかかわらず、従来どおり
+        // クリーンアップの対象を Project に限定する。
+        let personal = home.and_then(|h| self.personal_base_with_home(Some(h)));
+        let mut specs = Vec::new();
         if self == TargetKind::Antigravity {
-            let mut specs = Vec::new();
             if let Some(h) = home {
                 specs.push((
                     h.join(placement_names::ANTIGRAVITY_PERSONAL_PARENT)
                         .join(ANTIGRAVITY_SKILLS_PERSONAL_CHILD),
                     ComponentKind::Skill.plural(),
                 ));
-                specs.push((self.personal_base(h), ComponentKind::Skill.plural()));
+            }
+            if let Some(base) = personal {
+                specs.push((base, ComponentKind::Skill.plural()));
             }
             specs.push((
                 project_root.join(ANTIGRAVITY_SKILLS_PROJECT_SUBDIR),
@@ -91,10 +101,7 @@ impl TargetKind {
             return specs;
         }
 
-        let mut specs = Vec::new();
-
-        if let Some(h) = home {
-            let base = self.personal_base(h);
+        if let Some(base) = personal {
             for sub in self.cleanup_kind_subdirs(Scope::Personal) {
                 specs.push((base.clone(), sub));
             }

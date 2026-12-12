@@ -44,19 +44,21 @@ impl AntigravityTarget {
         Self
     }
 
-    fn legacy_skills_base_dir(scope: Scope, project_root: &Path) -> PathBuf {
-        match scope {
-            Scope::Personal => home_dir()
+    fn legacy_skill_path(
+        scope: Scope,
+        project_root: &Path,
+        flattened_name: &str,
+    ) -> Option<PathBuf> {
+        let base = match scope {
+            Scope::Personal => home_dir()?
                 .join(ANTIGRAVITY_PERSONAL_PARENT)
                 .join(ANTIGRAVITY_LEGACY_PERSONAL_CHILD),
             Scope::Project => project_root.join(ANTIGRAVITY_LEGACY_PROJECT_SUBDIR),
-        }
-    }
-
-    fn legacy_skill_path(scope: Scope, project_root: &Path, flattened_name: &str) -> PathBuf {
-        Self::legacy_skills_base_dir(scope, project_root)
-            .join(ComponentKind::Skill.plural())
-            .join(flattened_name)
+        };
+        Some(
+            base.join(ComponentKind::Skill.plural())
+                .join(flattened_name),
+        )
     }
 
     fn remove_legacy_skill_dir(
@@ -65,7 +67,9 @@ impl AntigravityTarget {
         flattened_name: &str,
         current_path: &Path,
     ) -> bool {
-        let legacy_path = Self::legacy_skill_path(scope, project_root, flattened_name);
+        let Some(legacy_path) = Self::legacy_skill_path(scope, project_root, flattened_name) else {
+            return false;
+        };
         if !legacy_path.exists() || legacy_path == current_path {
             return false;
         }
@@ -215,8 +219,11 @@ impl Target for AntigravityTarget {
             return Ok(vec![]);
         }
 
-        let legacy_path =
-            Self::legacy_skill_path(context.scope(), context.project_root(), context.name());
+        let Some(legacy_path) =
+            Self::legacy_skill_path(context.scope(), context.project_root(), context.name())
+        else {
+            return Ok(vec![]);
+        };
         if !legacy_path.exists() {
             return Ok(vec![]);
         }

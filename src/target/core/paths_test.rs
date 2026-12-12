@@ -13,7 +13,7 @@ fn base_dir_personal_uses_home_personal_subdir() {
     // HOME の値そのものに依存させず、同じ home_dir() の結果で期待値を組み立てる。
     // これにより Personal 分岐が personal_subdir 側を選ぶことと、
     // project_subdir 側は一切使われないことを full-path で検証できる。
-    let expected = home_dir().join(".codex");
+    let expected = home_dir().map(|home| home.join(".codex"));
     let dir = base_dir(
         Scope::Personal,
         Path::new("/proj"),
@@ -26,7 +26,7 @@ fn base_dir_personal_uses_home_personal_subdir() {
 #[test]
 fn base_dir_project_uses_project_root_with_project_subdir() {
     let dir = base_dir(Scope::Project, Path::new("/proj"), ".codex", ".github");
-    assert_eq!(dir, Path::new("/proj/.github"));
+    assert_eq!(dir.as_deref(), Some(Path::new("/proj/.github")));
 }
 
 #[test]
@@ -37,13 +37,13 @@ fn xdg_config_child_falls_back_to_home_config() {
 
     let home = Path::new("/home/u");
     assert_eq!(
-        xdg_config_child(home, "opencode"),
+        xdg_config_child(Some(home), "opencode").unwrap(),
         home.join(".config").join("opencode")
     );
 
     std::env::set_var("XDG_CONFIG_HOME", "/xdg/config");
     assert_eq!(
-        xdg_config_child(home, "opencode"),
+        xdg_config_child(Some(home), "opencode").unwrap(),
         Path::new("/xdg/config/opencode")
     );
 
@@ -61,13 +61,14 @@ fn xdg_config_child_ignores_relative_xdg_config_home() {
 
     std::env::set_var("XDG_CONFIG_HOME", "tmp");
     assert_eq!(
-        xdg_config_child(home, "opencode"),
+        xdg_config_child(Some(home), "opencode").unwrap(),
         home.join(".config").join("opencode")
     );
 
     std::env::set_var("XDG_CONFIG_HOME", "  ./config  ");
+    assert!(xdg_config_child(None, "opencode").is_none());
     assert_eq!(
-        xdg_config_child(home, "opencode"),
+        xdg_config_child(Some(home), "opencode").unwrap(),
         home.join(".config").join("opencode")
     );
 
@@ -96,8 +97,8 @@ fn home_dir_ignores_plm_home() {
     std::env::set_var("HOME", home.path());
 
     let got = home_dir();
-    assert_eq!(got, home.path());
-    assert_ne!(got, plm_home.path());
+    assert_eq!(got.as_deref(), Some(home.path()));
+    assert_ne!(got.as_deref(), Some(plm_home.path()));
 
     match prev_plm {
         Some(v) => std::env::set_var("PLM_HOME", v),
@@ -107,4 +108,28 @@ fn home_dir_ignores_plm_home() {
         Some(v) => std::env::set_var("HOME", v),
         None => std::env::remove_var("HOME"),
     }
+}
+
+#[test]
+fn absolute_home_only_accepts_absolute_paths_after_trimming() {
+    for raw in ["", "   ", ".", "~", " tmp ", "../relative"] {
+        assert_eq!(absolute_home(raw.into()), None, "{raw:?}");
+    }
+    let home = tempfile::tempdir().unwrap();
+    let padded = format!("  {}  ", home.path().display());
+    assert_eq!(absolute_home(padded.into()).as_deref(), Some(home.path()));
+}
+
+#[cfg(unix)]
+#[test]
+fn absolute_home_preserves_non_utf8_paths_and_rejects_relative_ones() {
+    use std::os::unix::ffi::OsStringExt;
+
+    let absolute = OsString::from_vec(b"/home/user-\xff".to_vec());
+    let relative = OsString::from_vec(b"user-\xff".to_vec());
+    assert_eq!(
+        absolute_home(absolute.clone()),
+        Some(PathBuf::from(absolute))
+    );
+    assert_eq!(absolute_home(relative), None);
 }

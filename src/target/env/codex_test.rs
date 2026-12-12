@@ -196,21 +196,24 @@ fn test_codex_placement_location_hook_personal_scope() {
     let location = target.placement_location(&ctx).unwrap();
 
     assert!(location.is_file());
-    assert_eq!(location.as_path(), home_dir().join(".codex/hooks.json"));
+    assert_eq!(
+        location.as_path(),
+        home_dir().unwrap().join(".codex/hooks.json")
+    );
 }
 
 #[test]
 fn config_toml_path_project_scope_uses_project_root_codex_dir() {
     let project_root = Path::new("/project");
-    let path = CodexTarget::config_toml_path(Scope::Project, project_root);
+    let path = CodexTarget::config_toml_path(Scope::Project, project_root).unwrap();
     assert_eq!(path, Path::new("/project/.codex/config.toml"));
 }
 
 #[test]
 fn config_toml_path_personal_scope_uses_home_codex_dir() {
     let project_root = Path::new("/project");
-    let path = CodexTarget::config_toml_path(Scope::Personal, project_root);
-    assert_eq!(path, home_dir().join(".codex/config.toml"));
+    let path = CodexTarget::config_toml_path(Scope::Personal, project_root).unwrap();
+    assert_eq!(path, home_dir().unwrap().join(".codex/config.toml"));
 }
 
 #[test]

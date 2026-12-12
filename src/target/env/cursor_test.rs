@@ -333,7 +333,10 @@ fn test_cursor_placement_location_hook_personal() {
     };
     let location = target.placement_location(&ctx).unwrap();
     assert!(location.is_file());
-    assert_eq!(location.as_path(), home_dir().join(".cursor/hooks.json"));
+    assert_eq!(
+        location.as_path(),
+        home_dir().unwrap().join(".cursor/hooks.json")
+    );
 }
 
 #[test]
@@ -607,7 +610,8 @@ fn skill_overwrite_error_returns_none_when_plugin_already_owns_target_path() {
 fn legacy_flattened_skill_path_uses_skills_subdir() {
     let project_root = Path::new("/project");
     let path =
-        CursorTarget::legacy_flattened_skill_path(Scope::Project, project_root, "plugin_skill");
+        CursorTarget::legacy_flattened_skill_path(Scope::Project, project_root, "plugin_skill")
+            .unwrap();
     assert_eq!(path, Path::new("/project/.cursor/skills/plugin_skill"));
 }
 

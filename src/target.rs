@@ -289,7 +289,7 @@ pub trait Target: Send + Sync {
     /// 配置先ロケーションを取得
     ///
     /// `PlacementContext` を受け取り、`PlacementLocation` を返す。
-    /// サポートしていない組み合わせの場合は `None` を返す。
+    /// 未対応の組み合わせや、Personal のルートを解決できない場合は `None` を返す。
     ///
     /// # Arguments
     ///

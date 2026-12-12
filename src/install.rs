@@ -259,6 +259,15 @@ pub fn place_plugin(request: &PlaceRequest) -> PlaceOutcome {
         PluginOrigin::from_cached_plugin(request.scanned.marketplace(), request.scanned.id());
 
     for target in request.targets {
+        // 配置 0 件でも通常は旧階層を掃除するため、Personal のルートがなければ
+        // Project 側の旧配置と付属ファイルに触れる前にターゲットごとスキップする。
+        if request.scope == Scope::Personal && target.kind().personal_base().is_none() {
+            eprintln!(
+                "Warning: skipping personal placement for {} because HOME is missing or not an absolute path.",
+                target.name()
+            );
+            continue;
+        }
         let failures_before = failures.len();
         let successes_before = successes.len();
         let component_conflict = target.component_conflict_error(&request.scanned.components);
