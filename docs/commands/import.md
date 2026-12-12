@@ -20,6 +20,7 @@ plm import <source> [options]
 |------------|------|-----|
 | `--component` | 特定のコンポーネントのみインポート | `--component skills/pdf` |
 | `--type` | コンポーネント種別でフィルタ | `--type skill` |
+| `--no-enable-flag` | 非推奨。Codex Hook 配置時の[設定確認](../reference/hooks-schema-mapping.md#codex-hooks-の設定確認)を省略 | `--no-enable-flag` |
 
 ## 使用例
 
@@ -86,7 +87,7 @@ plugin-name/
 |----------------|--------------|
 | Skills | Codex, Copilot |
 | Agents | Codex, Copilot |
-| Hooks | Copilot |
+| Hooks | Codex, Copilot |
 
 以下はClaude Code専用のため、インポート対象外です:
 
@@ -94,9 +95,8 @@ plugin-name/
 - MCP Servers (.mcp.json)
 - LSP Servers (.lsp.json)
 
-以下はCopilotにのみインポート可能です:
-
-- Hooks（`.github/hooks/` にJSON設定ファイルとして配置）
+Codex では Personal の `~/.codex/hooks.json` または Project の `.codex/hooks.json` に Hook を配置します。PLM は `config.toml` を変更せず、明示的な無効化を警告します。
+Copilot の Project スコープでは `.github/hooks/` に JSON ファイルを配置します。
 
 ## 関連
 

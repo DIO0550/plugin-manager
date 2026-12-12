@@ -66,10 +66,8 @@ pub struct PlaceRequest<'a> {
     pub targets: &'a [Box<dyn Target>],
     pub scope: Scope,
     pub project_root: &'a Path,
-    /// Codex Hook 配置時に `~/.codex/config.toml` の
-    /// `[features] codex_hooks = true` を自動追記するか。
-    /// `false` の場合（`--no-enable-flag` 指定時）は config.toml に触れない。
-    pub enable_codex_hooks_flag: bool,
+    /// Codex Hook を配置したスコープの設定を確認するか。
+    pub check_codex_config: bool,
 }
 
 /// 配置結果（成果レポート）
@@ -78,9 +76,8 @@ pub struct PlaceOutcome {
     pub plugin_name: String,
     pub successes: Vec<PlaceSuccess>,
     pub failures: Vec<PlaceFailure>,
-    /// Codex Hook 配置時に適用された feature flag の結果。
-    /// 1 回の `place_plugin` で 1 scope につき最大 1 件。
-    pub feature_flags: Vec<crate::target::FeatureFlagOutcome>,
+    /// 配置先の設定を確認した場合にのみ結果を持つ。
+    pub feature_flag: Option<crate::target::FeatureFlagOutcome>,
 }
 
 impl PlaceOutcome {
@@ -252,8 +249,7 @@ pub fn scan_plugin(
 pub fn place_plugin(request: &PlaceRequest) -> PlaceOutcome {
     let mut successes = Vec::new();
     let mut failures = Vec::new();
-    let mut feature_flags = Vec::new();
-    let mut target_feature_flag_applied = false;
+    let mut feature_flag = None;
 
     let origin =
         PluginOrigin::from_cached_plugin(request.scanned.marketplace(), request.scanned.id());
@@ -388,12 +384,9 @@ pub fn place_plugin(request: &PlaceRequest) -> PlaceOutcome {
                         &ctx,
                         deployment.path(),
                         request.scanned.plugin_root(),
-                        request.enable_codex_hooks_flag && !target_feature_flag_applied,
+                        request.check_codex_config && feature_flag.is_none(),
                     );
-                    feature_flags.extend(post_place.feature_flags);
-                    if post_place.feature_flag_attempted {
-                        target_feature_flag_applied = true;
-                    }
+                    feature_flag = feature_flag.or(post_place.feature_flag);
                 }
                 Err(e) => {
                     failures.push(PlaceFailure {
@@ -464,7 +457,7 @@ pub fn place_plugin(request: &PlaceRequest) -> PlaceOutcome {
         plugin_name: request.scanned.name().to_string(),
         successes,
         failures,
-        feature_flags,
+        feature_flag,
     }
 }
 

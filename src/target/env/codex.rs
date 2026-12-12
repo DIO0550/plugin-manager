@@ -2,7 +2,7 @@
 
 mod feature_flag;
 
-pub use feature_flag::{apply_codex_hooks_flag, FeatureFlagOutcome};
+pub use feature_flag::FeatureFlagOutcome;
 
 use crate::component::{Component, ComponentKind, PlacementContext, Scope};
 use crate::placement_names::CODEX_SUBDIR;
@@ -125,32 +125,18 @@ impl Target for CodexTarget {
         context: &PlacementContext,
         deployed_path: &Path,
         plugin_root: &Path,
-        enable_feature_flag: bool,
+        check_feature_flag: bool,
     ) -> PostPlaceOutcome {
-        let mut outcome = PostPlaceOutcome::default();
-
         if context.kind() != ComponentKind::Hook {
-            return outcome;
+            return PostPlaceOutcome::default();
         }
 
         crate::install::record_codex_hook_ownership(plugin_root, deployed_path);
-
-        if enable_feature_flag {
-            let config_path = Self::config_toml_path(context.scope(), context.project_root());
-            match apply_codex_hooks_flag(&config_path) {
-                Ok(ffo) => outcome.feature_flags.push(ffo),
-                Err(e) => {
-                    eprintln!(
-                        "Warning: failed to enable [features] codex_hooks in {}: {}",
-                        config_path.display(),
-                        e
-                    );
-                }
-            }
-            outcome.feature_flag_attempted = true;
-        }
-
-        outcome
+        let feature_flag = check_feature_flag.then(|| {
+            let path = Self::config_toml_path(context.scope(), context.project_root());
+            FeatureFlagOutcome::check(path)
+        });
+        PostPlaceOutcome { feature_flag }
     }
 }
 

@@ -769,34 +769,37 @@ fn installing_inner_layout(modal_area: Rect) -> [Rect; 3] {
 /// 部分成功は警告行のあとに失敗コンポーネントを箇条書きし、1 行連結で
 /// 切り詰めない。
 fn format_install_result_lines(result: &PluginInstallOutcome) -> Vec<(String, Color)> {
+    let mut lines = Vec::new();
     if result.is_full_success() {
-        vec![(format!("  ✓ {}", result.plugin_name), Color::Green)]
-    } else if result.is_partial() {
+        lines.push((format!("  ✓ {}", result.plugin_name), Color::Green));
+    }
+    if result.is_partial() {
         let total = result.placed + result.failed;
-        let mut lines = vec![(
+        lines.push((
             format!(
                 "  ⚠ {}: {}/{} components placed, {} failed",
                 result.plugin_name, result.placed, total, result.failed
             ),
             Color::Yellow,
-        )];
-        for detail in &result.failure_lines {
-            lines.push((format!("      - {}", detail), Color::Red));
-        }
-        lines
-    } else if result.failure_lines.len() > 1 {
-        let mut lines = vec![(format!("  ✗ {}", result.plugin_name), Color::Red)];
-        for detail in &result.failure_lines {
-            lines.push((format!("      - {}", detail), Color::Red));
-        }
-        lines
-    } else {
-        let error_msg = result.error.as_deref().unwrap_or("Unknown error");
-        vec![(
-            format!("  ✗ {}: {}", result.plugin_name, error_msg),
-            Color::Red,
-        )]
+        ));
     }
+    if lines.is_empty() {
+        if result.failure_lines.len() <= 1 {
+            let error_msg = result.error.as_deref().unwrap_or("Unknown error");
+            return vec![(
+                format!("  ✗ {}: {}", result.plugin_name, error_msg),
+                Color::Red,
+            )];
+        }
+        lines.push((format!("  ✗ {}", result.plugin_name), Color::Red));
+    }
+    for detail in &result.failure_lines {
+        lines.push((format!("      - {}", detail), Color::Red));
+    }
+    if let Some(warning) = &result.hook_warning {
+        lines.push((format!("      ⚠ {warning}"), Color::Yellow));
+    }
+    lines
 }
 
 /// インストール結果画面を描画

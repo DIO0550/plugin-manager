@@ -7,3 +7,9 @@ pub mod install;
 pub mod link;
 pub mod sync;
 pub mod unlink;
+
+fn print_feature_flag_warning(outcome: &crate::target::FeatureFlagOutcome) {
+    if let Some(warning) = outcome.warning() {
+        eprintln!("Warning: {warning}");
+    }
+}

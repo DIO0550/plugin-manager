@@ -12,7 +12,7 @@ PLM 側で対応が必要な項目を TODO として管理するドキュメン�
 
 | ターゲット | Skills | Agents | Hooks | 起票 Issue |
 |-----------|--------|--------|-------|-----------|
-| OpenAI Codex | 変更なし | 変更なし | ✅ `SessionEnd`・`async` 対応済み / ⚠️ 有効化フラグ仕様変更 | [#455](https://github.com/DIO0550/plugin-manager/issues/455) / [#456](https://github.com/DIO0550/plugin-manager/issues/456) |
+| OpenAI Codex | 変更なし | 変更なし | ✅ `SessionEnd`・`async` 対応済み / ✅ 有効化フラグの自動追記を廃止 | [#455](https://github.com/DIO0550/plugin-manager/issues/455) / [#456](https://github.com/DIO0550/plugin-manager/issues/456) |
 | VSCode Copilot | ✅ Personal スコープ（`~/.copilot/skills/`）対応済み | 変更なし | ⚠️ 未マップイベントあり（`errorOccurred` / `preCompact` / `subagentStart`） | [#457](https://github.com/DIO0550/plugin-manager/issues/457) / [#458](https://github.com/DIO0550/plugin-manager/issues/458) |
 | Google Antigravity | ✅ 公式既定パス `.agents/skills` / `~/.gemini/config/skills` へ移行済み | 変更なし（PLM 未実装は [#400](https://github.com/DIO0550/plugin-manager/issues/400)） | 変更なし（5 イベント） | [#460](https://github.com/DIO0550/plugin-manager/issues/460) |
 | Gemini CLI | ✅ GA 化・`.agents/skills` エイリアス・管理コマンドをドキュメント反映済み | 非対応（変更なし） | 非対応（変更なし） | [#461](https://github.com/DIO0550/plugin-manager/issues/461) |
@@ -26,9 +26,9 @@ PLM 側で対応が必要な項目を TODO として管理するドキュメン�
 
 - [x] **Codex hooks の `SessionEnd` / `async` 対応** — [#455](https://github.com/DIO0550/plugin-manager/issues/455)
   - `CodexEventMap` で `SessionEnd` を 1:1 マップし、`CodexKeyMap` で `async` を保持する
-- [ ] **Codex hooks 有効化フラグの見直し** — [#456](https://github.com/DIO0550/plugin-manager/issues/456)
+- [x] **Codex hooks 有効化フラグの見直し** — [#456](https://github.com/DIO0550/plugin-manager/issues/456)
   - 上流では hooks が既定で有効。正式キーは `hooks` で `codex_hooks` は deprecated alias
-  - PLM は Hook 配置のたびにユーザーの `config.toml` へ deprecated キーを追記している
+  - PLM は配置先の [Hooks 設定](./hooks-schema-mapping.md#codex-hooks-の設定確認)を読み取り、明示的な無効化を警告する
 - [ ] **Copilot hooks の未マップイベント追随** — [#458](https://github.com/DIO0550/plugin-manager/issues/458)
   - `PostToolUseFailure` / `PreCompact` / `SubagentStart` が Copilot だけ未マップ（Cursor では対応済み）
 - [x] **Antigravity Skills の配置パス移行** — [#460](https://github.com/DIO0550/plugin-manager/issues/460)

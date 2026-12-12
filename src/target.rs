@@ -216,8 +216,7 @@ impl TargetKind {
 
 #[derive(Debug, Default)]
 pub struct PostPlaceOutcome {
-    pub feature_flags: Vec<FeatureFlagOutcome>,
-    pub feature_flag_attempted: bool,
+    pub feature_flag: Option<FeatureFlagOutcome>,
 }
 
 /// ターゲット環境の抽象化trait
@@ -317,7 +316,7 @@ pub trait Target: Send + Sync {
         _context: &PlacementContext,
         _deployed_path: &Path,
         _plugin_root: &Path,
-        _enable_feature_flag: bool,
+        _check_feature_flag: bool,
     ) -> PostPlaceOutcome {
         PostPlaceOutcome::default()
     }

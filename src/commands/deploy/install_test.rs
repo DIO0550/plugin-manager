@@ -239,7 +239,7 @@ fn update_status_after_install_marks_successful_targets_enabled() {
             Some(SourceFormat::ClaudeCode),
         )],
         failures: vec![],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     crate::install::update_meta_after_place(temp.path(), &result);
@@ -280,7 +280,7 @@ fn update_meta_after_place_does_not_rewrite_when_meta_already_up_to_date() {
             Some(SourceFormat::ClaudeCode),
         )],
         failures: vec![],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     crate::install::update_meta_after_place(temp.path(), &result);
@@ -312,7 +312,7 @@ fn update_meta_after_place_skips_managed_file_for_non_hook_codex_success() {
             None,
         )],
         failures: vec![],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     crate::install::update_meta_after_place(temp.path(), &result);
@@ -355,7 +355,7 @@ fn update_status_after_install_enables_target_on_partial_success() {
             error: "failed".to_string(),
             stage: PlaceFailureStage::Deployment,
         }],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     crate::install::update_meta_after_place(temp.path(), &result);
@@ -378,7 +378,7 @@ fn update_status_after_install_skips_write_when_all_failed() {
             error: "failed".to_string(),
             stage: PlaceFailureStage::Deployment,
         }],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     crate::install::update_meta_after_place(temp.path(), &result);

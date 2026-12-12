@@ -3,7 +3,7 @@
 //! Claude Code Plugin形式のGitHubリポジトリから、
 //! 特定のコンポーネントを選択してインポートする。
 
-use crate::commands::args::{InteractiveScopeArgs, MultiTargetArgs};
+use crate::commands::args::{HookArgs, InteractiveScopeArgs, MultiTargetArgs};
 use crate::component::{
     AgentFormat, Component, ComponentDeployment, ComponentKind, ConversionConfig,
 };
@@ -44,11 +44,8 @@ pub struct Args {
     #[arg(long)]
     pub force: bool,
 
-    /// Codex Hook 配置時の `[features] codex_hooks = true` 自動追記を抑止する。
-    /// デフォルトでは `~/.codex/config.toml`（または project の `.codex/config.toml`）
-    /// に追記される。`--no-enable-flag` を指定すると config.toml には触れない。
-    #[arg(long = "no-enable-flag", action = clap::ArgAction::SetFalse, default_value_t = true)]
-    pub enable_flag: bool,
+    #[command(flatten)]
+    pub hook: HookArgs,
 }
 
 /// Parse a component path string into (ComponentKind, name)
@@ -189,12 +186,8 @@ struct ImportContext<'a> {
     source_repo: &'a str,
     git_ref: &'a str,
     commit_sha: &'a str,
-    /// Codex Hook 配置時に `[features] codex_hooks = true` を自動追記するか。
-    enable_codex_hooks_flag: bool,
-    /// この import 呼び出し内で feature flag を既に適用したかどうか。
-    /// place_components はターゲット/コンポーネントをループするため、
-    /// scope 内で 1 回のみ適用するためのガード。
-    codex_flag_applied: Cell<bool>,
+    /// 同一スコープの設定確認は、最初の Codex Hook 配置成功時に限る。
+    check_codex_config: Cell<bool>,
 }
 
 enum DeployOutcome {
@@ -291,26 +284,11 @@ fn deploy_one(
                 &placement_ctx,
                 deployment.path(),
                 ctx.plugin_root,
-                ctx.enable_codex_hooks_flag && !ctx.codex_flag_applied.get(),
+                ctx.check_codex_config.get(),
             );
-            for ffo in &post_place.feature_flags {
-                if ffo.applied {
-                    println!(
-                        "  + {}: Enabled [features] codex_hooks = true in {}",
-                        target.name(),
-                        ffo.target_path.display()
-                    );
-                } else if let Some(reason) = &ffo.skipped_reason {
-                    println!(
-                        "  - {}: Skipped feature flag in {}: {}",
-                        target.name(),
-                        ffo.target_path.display(),
-                        reason
-                    );
-                }
-            }
-            if post_place.feature_flag_attempted {
-                ctx.codex_flag_applied.set(true);
+            if let Some(outcome) = post_place.feature_flag {
+                ctx.check_codex_config.set(false);
+                super::print_feature_flag_warning(&outcome);
             }
 
             if target_kind == TargetKind::GeminiCli {
@@ -503,8 +481,7 @@ pub async fn run(args: Args) -> Result<(), String> {
         source_repo: &args.source,
         git_ref: &cached_plugin.git_ref,
         commit_sha: &cached_plugin.commit_sha,
-        enable_codex_hooks_flag: args.enable_flag,
-        codex_flag_applied: Cell::new(false),
+        check_codex_config: Cell::new(args.hook.check_codex_config),
     };
 
     println!("\nPlacing to targets...");
