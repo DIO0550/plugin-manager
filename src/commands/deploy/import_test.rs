@@ -309,8 +309,7 @@ mod place_components_tests {
             source_repo: "owner/repo",
             git_ref: "main",
             commit_sha: "abc123",
-            enable_codex_hooks_flag: false,
-            codex_flag_applied: std::cell::Cell::new(false),
+            check_codex_config: Cell::new(true),
         };
         let components = vec![make_hook("first"), make_hook("second")];
         let mut registry = ImportRegistry::with_path(registry_dir.path().join("imports.json"));
@@ -342,8 +341,7 @@ mod place_components_tests {
             source_repo: "owner/repo",
             git_ref: "main",
             commit_sha: "abc123",
-            enable_codex_hooks_flag: false,
-            codex_flag_applied: std::cell::Cell::new(false),
+            check_codex_config: Cell::new(true),
         };
         let components = vec![make_hook("only")];
         let mut registry = ImportRegistry::with_path(registry_dir.path().join("imports.json"));
@@ -380,8 +378,7 @@ mod place_components_tests {
             source_repo: "owner/repo",
             git_ref: "main",
             commit_sha: "abc123",
-            enable_codex_hooks_flag: false,
-            codex_flag_applied: std::cell::Cell::new(false),
+            check_codex_config: Cell::new(true),
         };
         let skill = make_skill_component(&source_dir);
         assert_eq!(skill.name, "test-plugin_review");
@@ -436,8 +433,7 @@ mod place_components_tests {
             source_repo: "owner/repo",
             git_ref: "main",
             commit_sha: "abc123",
-            enable_codex_hooks_flag: false,
-            codex_flag_applied: std::cell::Cell::new(false),
+            check_codex_config: Cell::new(true),
         };
         let mut registry = ImportRegistry::with_path(registry_dir.path().join("imports.json"));
 

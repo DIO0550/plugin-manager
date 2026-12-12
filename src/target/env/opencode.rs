@@ -105,7 +105,7 @@ impl Target for OpenCodeTarget {
         context: &PlacementContext,
         deployed_path: &Path,
         plugin_root: &Path,
-        _enable_feature_flag: bool,
+        _check_feature_flag: bool,
     ) -> PostPlaceOutcome {
         if context.kind() == ComponentKind::Skill {
             crate::install::record_opencode_skill_ownership(plugin_root, deployed_path);

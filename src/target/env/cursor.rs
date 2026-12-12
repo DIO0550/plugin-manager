@@ -169,7 +169,7 @@ impl Target for CursorTarget {
         context: &PlacementContext,
         deployed_path: &Path,
         plugin_root: &Path,
-        _enable_feature_flag: bool,
+        _check_feature_flag: bool,
     ) -> PostPlaceOutcome {
         match context.kind() {
             ComponentKind::Hook => {

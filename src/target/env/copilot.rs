@@ -89,7 +89,7 @@ impl Target for CopilotTarget {
         context: &PlacementContext,
         deployed_path: &Path,
         plugin_root: &Path,
-        _enable_feature_flag: bool,
+        _check_feature_flag: bool,
     ) -> PostPlaceOutcome {
         if context.kind() == ComponentKind::Skill && context.scope() == Scope::Personal {
             crate::install::record_managed_file_ownership(plugin_root, deployed_path, "copilot");

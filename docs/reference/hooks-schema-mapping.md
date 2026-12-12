@@ -227,35 +227,26 @@ placeholder も runtime に委ねる。ただし Codex の `SessionEnd` は `mcp
 Copilot CLI / Cursor / Antigravity は同じ意味の hook type を持たない。接続済み MCP server、
 OAuth 状態、tool schema を shell command から再現できないため stub や command wrapper は生成しない。
 
-### Codex CLI hooks の feature flag 自動有効化（実装メモ）
+### Codex Hooks の設定確認
 
-Codex CLI で hooks を有効化するには `config.toml` に以下のフラグが必要:
+[Codex の公式仕様](https://learn.chatgpt.com/docs/hooks#turn-hooks-off)では Hooks は既定で有効です。
+PLM は Hook の配置後に、配置先と同じスコープの設定ファイルを読み取ります。ファイルの作成・追記・書き換えは行いません。
 
-```toml
-[features]
-codex_hooks = true
-```
+| スコープ | 配置するファイル | 確認する設定 |
+|-----------|------------------|--------------|
+| Personal | `~/.codex/hooks.json` | `~/.codex/config.toml` |
+| Project | `.codex/hooks.json` | `.codex/config.toml` |
 
-PLM は Codex hook を配置すると同時に、scope に応じた `config.toml` の `[features] codex_hooks = true` を自動追記する:
+`[features]` の `hooks` を優先し、キーがない場合にだけ非推奨の別名 `codex_hooks` を確認します。
+他のスコープや管理者ポリシーを含む最終的な実行可否は判定しません。
 
-- `--scope personal` → `~/.codex/config.toml`
-- `--scope project` → `<project_root>/.codex/config.toml`
+- 設定ファイルがない場合、キーが未指定の場合、値が `true` の場合は通知しません。
+- `false` が明示されている場合は、該当する設定名とパスを警告します。
+- 読み取りエラー、TOML の構文エラー、設定の型の誤りは、確認できなかった理由として通知します。設定の原文は表示しません。
 
-挙動:
-
-- 既存ファイルのコメント・キー順・改行は `toml_edit` クレートにより保持される
-- ファイル未存在時は親ディレクトリと共に新規作成
-- `codex_hooks = true` 既設定 → 何もしない（冪等）
-- `codex_hooks = false` 明示設定 → ユーザー意思を尊重し警告のみでスキップ
-- 1 回の `plm install` / `plm import` で 1 scope につき 1 回のみ実行（複数 Hook を配置しても重複適用なし）
-- TOML パースエラーや書き込み失敗時は hook 配置自体は成功扱いとし、警告を stderr に出力
-
-抑止方法:
-
-- `plm install <pkg> --target codex --no-enable-flag` / `plm import <repo> --target codex --no-enable-flag`
-- スキップ時は手動で `[features] codex_hooks = true` を追記する必要がある
-
-注: `features.codex_hooks` は公式ドキュメント上 deprecated alias と明記されており、将来名前が変わる可能性がある（出典: <https://learn.chatgpt.com/docs/hooks#turn-hooks-off>、確認日付: 2026-09-02）。実装側は `src/target/env/codex/feature_flag.rs` でテーブル名・キー名を定数化しており、名前変更時は 1 箇所修正で済む。
+`plm install` と `plm import` は同じスコープの警告を標準エラーに 1 回だけ出します。
+TUI ではインストール結果に表示します。警告が出ても配置結果は成功のままです。
+旧オプション `--no-enable-flag` は互換性のために受け付け、設定ファイルの読み取りも省きます。
 
 ### 3 ターゲット横断のイベント対応表（要約）
 

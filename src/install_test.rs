@@ -160,7 +160,7 @@ fn test_place_plugin_skill_to_codex() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.plugin_name, "test-plugin");
@@ -169,6 +169,7 @@ fn test_place_plugin_skill_to_codex() {
     assert_eq!(result.successes[0].component_name, "test-plugin_my-skill");
     assert_eq!(result.successes[0].component_kind, ComponentKind::Skill);
     assert_eq!(result.successes[0].target, "codex");
+    assert!(result.feature_flag.is_none());
 }
 
 #[test]
@@ -188,7 +189,7 @@ fn test_place_plugin_unsupported_component_skipped() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     // Antigravity doesn't support Agent, so it should be skipped
@@ -211,7 +212,7 @@ fn test_place_plugin_empty_components() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.successes.is_empty());
@@ -234,7 +235,7 @@ fn test_place_plugin_multiple_targets() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.successes.len(), 2);
@@ -266,7 +267,7 @@ fn test_place_plugin_cursor_skill_uses_original_name_and_removes_legacy() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.failures.is_empty(), "{:?}", result.failures);
@@ -336,7 +337,7 @@ fn test_place_plugin_uses_id_for_origin() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     // フラット配置: target_path 末尾は flattened_name (= "{plugin}_{original}")
@@ -437,7 +438,7 @@ fn test_place_plugin_claude_code_hook_propagates_source_format() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.successes.len(), 1, "failures: {:?}", result.failures);
@@ -474,7 +475,7 @@ fn test_place_plugin_copilot_hook_with_missing_version_propagates_target_format(
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.successes.len(), 1, "failures: {:?}", result.failures);
@@ -527,12 +528,13 @@ fn test_place_plugin_codex_hook_installs_inline_hooks_json() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.successes.len(), 1, "failures: {:?}", result.failures);
     let success = &result.successes[0];
     assert_eq!(success.target, "codex");
+    assert!(result.feature_flag.is_some());
     assert_eq!(success.component_kind, ComponentKind::Hook);
     assert_eq!(
         success.target_path,
@@ -589,7 +591,7 @@ fn test_place_plugin_antigravity_hook_converts_claude_code_json() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert_eq!(result.successes.len(), 1, "failures: {:?}", result.failures);
@@ -673,7 +675,7 @@ fn test_place_plugin_codex_rejects_multiple_hook_components() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.successes.is_empty());
@@ -687,6 +689,7 @@ fn test_place_plugin_codex_rejects_multiple_hook_components() {
         .iter()
         .all(|failure| failure.error.contains("would overwrite each other")));
     assert!(!project_dir.path().join(".codex/hooks.json").exists());
+    assert!(result.feature_flag.is_none());
 }
 
 #[test]
@@ -772,7 +775,7 @@ fn test_place_plugin_deploys_plugin_resources_under_plugins_root() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.failures.is_empty(), "{:?}", result.failures);
@@ -858,7 +861,7 @@ fn test_place_plugin_custom_skills_path_not_treated_as_plugin_resource() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
     assert!(result.failures.is_empty(), "{:?}", result.failures);
 
@@ -906,7 +909,7 @@ fn place_outcome_is_partial_when_successes_and_failures_both_exist() {
         plugin_name: "spec-plugin".to_string(),
         successes: vec![make_place_success("codex", "ok-skill")],
         failures: vec![make_place_failure("codex", "bad-agent")],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     assert!(outcome.is_partial());
@@ -923,7 +926,7 @@ fn place_outcome_target_status_label_failed_when_no_success() {
         plugin_name: "spec-plugin".to_string(),
         successes: vec![],
         failures: vec![make_place_failure("codex", "bad-agent")],
-        feature_flags: vec![],
+        feature_flag: None,
     };
 
     assert!(!outcome.is_partial());
@@ -953,7 +956,7 @@ fn test_place_plugin_partial_success_keeps_placed_files_and_deploys_resources() 
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.is_partial(), "{:?}", result.failures);
@@ -1005,7 +1008,7 @@ fn test_place_plugin_all_failures_skip_plugin_resources() {
         targets: &targets,
         scope: crate::component::Scope::Project,
         project_root: project_dir.path(),
-        enable_codex_hooks_flag: false,
+        check_codex_config: true,
     });
 
     assert!(result.successes.is_empty());

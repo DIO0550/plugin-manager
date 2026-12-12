@@ -27,6 +27,7 @@ fn make_partial_outcome(
         failed,
         error: Some(failure_lines.join("; ")),
         failure_lines,
+        hook_warning: None,
     }
 }
 
@@ -499,13 +500,16 @@ fn outcome_from_place_marks_partial_when_failures_exist() {
     use crate::target::TargetKind;
     use std::path::PathBuf;
 
+    let temp = tempfile::TempDir::new().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(&path, "features.hooks = false").unwrap();
     let place = PlaceOutcome {
         plugin_name: "spec-plugin".to_string(),
         successes: vec![PlaceSuccess {
             target: "codex".to_string(),
             target_kind: TargetKind::Codex,
             component_name: "ok".to_string(),
-            component_kind: ComponentKind::Skill,
+            component_kind: ComponentKind::Hook,
             target_path: PathBuf::from("/tmp/ok"),
             source_format: None,
             dest_format: None,
@@ -521,10 +525,15 @@ fn outcome_from_place_marks_partial_when_failures_exist() {
             error: "YAML parse error".to_string(),
             stage: PlaceFailureStage::Deployment,
         }],
-        feature_flags: vec![],
+        feature_flag: Some(crate::target::FeatureFlagOutcome::check(path)),
     };
 
     let outcome = super::outcome_from_place("spec-plugin", &place);
+    assert!(outcome
+        .hook_warning
+        .as_deref()
+        .unwrap()
+        .contains("hooks = false"));
     assert!(outcome.is_partial());
     assert_eq!(outcome.placed, 1);
     assert_eq!(outcome.failed, 1);
@@ -540,7 +549,7 @@ fn outcome_from_place_empty_is_failure() {
         plugin_name: "empty".to_string(),
         successes: vec![],
         failures: vec![],
-        feature_flags: vec![],
+        feature_flag: None,
     };
     let outcome = super::outcome_from_place("empty", &place);
     assert!(!outcome.is_full_success());

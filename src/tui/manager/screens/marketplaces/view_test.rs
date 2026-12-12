@@ -621,6 +621,21 @@ fn format_install_result_lines_success() {
 }
 
 #[test]
+fn install_result_keeps_success_visible_with_a_hook_warning() {
+    use super::{format_install_result_lines, PluginInstallOutcome};
+    use ratatui::style::Color;
+
+    let result = PluginInstallOutcome {
+        hook_warning: Some("hooks = false".to_string()),
+        ..PluginInstallOutcome::success("alpha", 1)
+    };
+    let lines = format_install_result_lines(&result);
+    assert!(lines[0].0.contains("✓ alpha"));
+    assert!(lines[1].0.contains("hooks = false"));
+    assert_eq!(lines[1].1, Color::Yellow);
+}
+
+#[test]
 fn format_install_result_lines_partial_lists_failures() {
     use super::format_install_result_lines;
     use crate::tui::manager::screens::marketplaces::model::PluginInstallOutcome;
@@ -631,6 +646,7 @@ fn format_install_result_lines_partial_lists_failures() {
         placed: 12,
         failed: 2,
         error: Some("codex/a: err; copilot/b: err".to_string()),
+        hook_warning: None,
         failure_lines: vec![
             "codex/spec-plugin_spec-planner: YAML parse error: could not find expected ':' at line 6".to_string(),
             "codex/spec-plugin_spec-implementer: YAML parse error: could not find expected ':'".to_string(),
@@ -674,6 +690,7 @@ fn view_install_result_renders_partial_warning_and_failure_details() {
             placed: 12,
             failed: 2,
             error: Some("joined".to_string()),
+            hook_warning: Some("hooks = false".to_string()),
             failure_lines: vec![
                 "codex/spec-plugin_spec-planner: YAML parse error: could not find expected ':'"
                     .to_string(),
@@ -716,4 +733,5 @@ fn view_install_result_renders_partial_warning_and_failure_details() {
         "failure detail should remain readable:\n{}",
         rendered
     );
+    assert!(rendered.contains("hooks = false"), "{rendered}");
 }

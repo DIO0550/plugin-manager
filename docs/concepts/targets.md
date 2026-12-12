@@ -67,13 +67,15 @@ PLMがサポートするAI開発環境（ターゲット）について説明し
 | Skills | `SKILL.md` | `~/.codex/skills/<marketplace>/<plugin>/<skill>/` | `.codex/skills/<marketplace>/<plugin>/<skill>/` |
 | Agents | `*.agent.md` | `~/.codex/agents/<marketplace>/<plugin>/` | `.codex/agents/<marketplace>/<plugin>/` |
 | Instructions | `AGENTS.md` | `~/.codex/AGENTS.md` | `AGENTS.md` |
+| Hooks | `hooks.json` | `~/.codex/hooks.json` | `.codex/hooks.json` |
 
 ### Hooks（11 イベント対応）
 
 公式ドキュメント: [Codex Hooks](https://learn.chatgpt.com/docs/hooks)
 
 > **対応済み（[#455](https://github.com/DIO0550/plugin-manager/issues/455)）**: `SessionEnd` イベントと command hook の `async` フィールドを変換時に保持する。
-> **TODO（2026-08-20 調査）**: hooks は上流で既定有効になり `codex_hooks` は deprecated alias となったため、`[features] codex_hooks = true` の自動追記を見直す（[#456](https://github.com/DIO0550/plugin-manager/issues/456)）。
+>
+> Hooks は既定で有効です。PLM は配置先の `config.toml` を変更せず、明示的な無効化を警告します（[設定確認の詳細](../reference/hooks-schema-mapping.md#codex-hooks-の設定確認)）。
 
 Codex CLI は PascalCase 命名の hooks イベントを 11 種サポートし、PLM の `CodexEventMap` はそれらをすべて変換対象として保持する（イベント名は変換時にそのまま維持）。
 
@@ -659,7 +661,7 @@ Agents / Commands は他ターゲットと同様に `flatten_name(plugin, origin
 
 | ターゲット | Personal インストール | 追加アクション |
 |-----------|----------------------|----------------|
-| Codex | `~/.codex/` に配置 | Hook 配置時のみ `~/.codex/config.toml` に `[features] codex_hooks = true` を自動追記（`--no-enable-flag` で抑止可、`codex_hooks = false` 既設定時は警告のみでスキップ） |
+| Codex | `~/.codex/` に配置 | Hook 配置後に `~/.codex/config.toml` を読み取り、`[features]` で無効化されていれば警告。設定の作成・変更なし |
 | Copilot | Skills は `~/.copilot/skills/` へ配置。その他の Personal コンポーネントは既存仕様に従う | Skills は自動読み込み。Instructions / Prompts は `settings.json` への参照追加が必要 |
 | Antigravity | Skills: `~/.gemini/config/skills/`。Hooks: `~/.gemini/config/hooks.json`（実装済み・[#309](https://github.com/DIO0550/plugin-manager/issues/309)）。Agents / Workflows / Instructions は未実装（[#400](https://github.com/DIO0550/plugin-manager/issues/400)） | Skills / Hooks は自動読み込み。Skills は1階層の元名配置（上書きガードあり）、Hooks は単一 `hooks.json`（上書きガードあり） |
 | Gemini CLI | `~/.gemini/skills/` に配置 | 不要（自動読み込み。Skills は GA 済みで既定有効） |

@@ -1,131 +1,86 @@
-//! Codex `config.toml` の `[features] codex_hooks` 自動追記ロジック。
-//!
-//! 公式仕様: <https://learn.chatgpt.com/docs/hooks#turn-hooks-off>
-//! 確認日付: 2026-09-02
-//!
-//! 注: `features.codex_hooks` は公式ドキュメント上 deprecated alias と
-//! 明記されているため、将来 1 箇所差し替えで済むよう定数化する。
+//! Codex は Hooks が既定で有効なため、配置先の設定を読み取り専用で確認する。
+//! <https://learn.chatgpt.com/docs/hooks#turn-hooks-off>
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use toml_edit::ImDocument;
 
-use toml_edit::{value, DocumentMut, Item};
-
-use crate::component::convert::atomic_write;
-use crate::error::{PlmError, Result};
-
-/// `[features]` テーブル名（deprecated alias 移行時にここを差し替える）。
-const FEATURES_TABLE: &str = "features";
-/// `codex_hooks` キー名（同上）。
-const CODEX_HOOKS_KEY: &str = "codex_hooks";
-
-/// feature flag 適用結果を表す値オブジェクト。
-///
-/// - `applied` が `true` のとき、`config.toml` への書き込みが行われた
-/// - `applied` が `false` で `skipped_reason` が `Some` のとき、スキップされた
-///   （冪等 / 明示的 false / `--no-enable-flag` 等）
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 配置先の `config.toml` にある Hooks 設定の確認結果。
+#[derive(Debug)]
 pub struct FeatureFlagOutcome {
-    pub applied: bool,
-    pub skipped_reason: Option<String>,
-    pub target_path: PathBuf,
+    path: PathBuf,
+    setting: HookSetting,
 }
 
-/// pure helper の戻り値。TOML 文字列に対する編集（の有無と内容）を表す。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum TomlEdit {
-    /// 編集後の TOML 文字列（書き込みが必要）。
-    Changed(String),
-    /// すでに `codex_hooks = true` のため変更不要。
-    Unchanged,
-    /// `codex_hooks = false` が明示設定されているためスキップ。
-    SkippedFalse,
+#[derive(Debug)]
+enum HookSetting {
+    NotDisabled,
+    Disabled(&'static str),
+    Unreadable(ErrorKind),
+    InvalidToml,
+    InvalidFeatures,
+    InvalidBoolean(&'static str),
 }
 
-/// 与えられた TOML 文字列に `[features] codex_hooks = true` を追記する pure 関数。
-///
-/// - 空文字列 → `[features]\ncodex_hooks = true\n` を返す
-/// - `[features]` セクション無し → 末尾に追記
-/// - `[features]` あり `codex_hooks` 無し → セクション内に追記
-/// - `codex_hooks = true` 既設定 → `Unchanged`
-/// - `codex_hooks = false` 既設定 → `SkippedFalse`
-/// - TOML パースエラー → `Err`
-pub(crate) fn edit_toml_str(input: &str) -> Result<TomlEdit> {
-    let mut doc: DocumentMut = input
-        .parse::<DocumentMut>()
-        .map_err(|e| PlmError::Parse(format!("config.toml: {e}")))?;
+impl HookSetting {
+    fn from_toml(input: &str) -> Self {
+        // パーサのエラー表示には設定原文が含まれ、機密値が露出するおそれがある。
+        let Ok(doc) = ImDocument::parse(input) else {
+            return Self::InvalidToml;
+        };
+        let Some(features) = doc.get("features") else {
+            return Self::NotDisabled;
+        };
+        let Some(table) = features.as_table_like() else {
+            return Self::InvalidFeatures;
+        };
 
-    if let Some(current) = current_codex_hooks_value(&doc) {
-        return Ok(match current {
-            true => TomlEdit::Unchanged,
-            false => TomlEdit::SkippedFalse,
-        });
+        for key in ["hooks", "codex_hooks"] {
+            let Some(value) = table.get(key) else {
+                continue;
+            };
+            return match value.as_bool() {
+                Some(true) => Self::NotDisabled,
+                Some(false) => Self::Disabled(key),
+                None => Self::InvalidBoolean(key),
+            };
+        }
+        Self::NotDisabled
+    }
+}
+
+impl FeatureFlagOutcome {
+    /// 設定ファイルが存在しない場合は Codex の既定値を尊重する。
+    pub(crate) fn check(path: PathBuf) -> Self {
+        let setting = match fs::read_to_string(&path) {
+            Ok(input) => HookSetting::from_toml(&input),
+            Err(error) if error.kind() == ErrorKind::NotFound => HookSetting::NotDisabled,
+            Err(error) => HookSetting::Unreadable(error.kind()),
+        };
+        Self { path, setting }
     }
 
-    insert_codex_hooks_true(&mut doc)?;
-    Ok(TomlEdit::Changed(doc.to_string()))
-}
-
-/// 現在の `[features].codex_hooks` の bool 値を返す（存在しない / bool でない場合 `None`）。
-fn current_codex_hooks_value(doc: &DocumentMut) -> Option<bool> {
-    doc.get(FEATURES_TABLE)
-        .and_then(Item::as_table_like)
-        .and_then(|t| t.get(CODEX_HOOKS_KEY))
-        .and_then(Item::as_bool)
-}
-
-/// `[features]` テーブルを取得 or 新規挿入し、`codex_hooks = true` を入れる。
-///
-/// 既存の `features` がテーブルでない場合（例: `features = "foo"`）は、挿入できない
-/// 旨を呼出側に伝えるため `Err` を返す。黙って "Changed" 扱いにすると hook 配置は
-/// 成功扱いなのに実際にはフラグが立っていないという矛盾状態になるため。
-fn insert_codex_hooks_true(doc: &mut DocumentMut) -> Result<()> {
-    let features = doc
-        .entry(FEATURES_TABLE)
-        .or_insert_with(|| Item::Table(toml_edit::Table::new()));
-    let table = features.as_table_like_mut().ok_or_else(|| {
-        PlmError::Parse(format!(
-            "config.toml: `{FEATURES_TABLE}` exists but is not a table; cannot add `{CODEX_HOOKS_KEY}`. Convert it to `[{FEATURES_TABLE}]` table form first."
-        ))
-    })?;
-    table.insert(CODEX_HOOKS_KEY, value(true));
-    Ok(())
-}
-
-/// `config.toml` に `[features] codex_hooks = true` を適用する。
-///
-/// - ファイルが存在しない場合は親ディレクトリを作成して新規作成
-/// - 既存の他キー・コメント・改行・キー順を保持（toml_edit）
-/// - アトミック書き込みは `crate::component::convert::atomic_write` を再利用
-pub fn apply_codex_hooks_flag(config_path: &Path) -> Result<FeatureFlagOutcome> {
-    let input = match fs::read_to_string(config_path) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(PlmError::Io(e)),
-    };
-
-    match edit_toml_str(&input)? {
-        TomlEdit::Changed(content) => {
-            atomic_write(config_path, &content)?;
-            Ok(FeatureFlagOutcome {
-                applied: true,
-                skipped_reason: None,
-                target_path: config_path.to_path_buf(),
-            })
-        }
-        TomlEdit::Unchanged => Ok(FeatureFlagOutcome {
-            applied: false,
-            skipped_reason: Some("already enabled".to_string()),
-            target_path: config_path.to_path_buf(),
-        }),
-        TomlEdit::SkippedFalse => Ok(FeatureFlagOutcome {
-            applied: false,
-            skipped_reason: Some(
-                "codex_hooks = false is explicitly set; change manually to enable hooks"
-                    .to_string(),
+    /// 明示的な無効化または設定を確認できなかった理由を返す。
+    pub(crate) fn warning(&self) -> Option<String> {
+        let path = self.path.display();
+        let message = match self.setting {
+            HookSetting::NotDisabled => return None,
+            HookSetting::Disabled(key) => {
+                format!("Codex hooks disabled by [features] {key} = false in {path}")
+            }
+            HookSetting::Unreadable(kind) => {
+                format!("Cannot read Codex hooks setting in {path} ({kind})")
+            }
+            HookSetting::InvalidToml => format!("Cannot check Codex hooks: invalid TOML in {path}"),
+            HookSetting::InvalidFeatures => {
+                format!("Cannot check Codex hooks: expected a [features] table in {path}")
+            }
+            HookSetting::InvalidBoolean(key) => format!(
+                "Cannot check Codex hooks: expected a boolean for [features] {key} in {path}"
             ),
-            target_path: config_path.to_path_buf(),
-        }),
+        };
+        Some(message)
     }
 }
 

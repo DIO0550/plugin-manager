@@ -326,8 +326,7 @@ fn install_single_plugin(
         targets: ctx.targets,
         scope: ctx.scope,
         project_root: ctx.project_root,
-        // TUI 経由インストールでも CLI と同じデフォルト挙動（自動追記）に揃える。
-        enable_codex_hooks_flag: true,
+        check_codex_config: true,
     });
 
     install::update_meta_after_place(scanned.plugin_root(), &place_result);
@@ -365,6 +364,7 @@ fn outcome_from_place(plugin_name: &str, place: &install::PlaceOutcome) -> Plugi
         failed: place.failed_count(),
         error,
         failure_lines,
+        hook_warning: place.feature_flag.as_ref().and_then(|flag| flag.warning()),
     }
 }
 

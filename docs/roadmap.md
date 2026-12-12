@@ -139,7 +139,7 @@ Skills / Agents / Commands / Instructions を対応。Hooks / Plugins（JS/TS）
 | 対象 | 内容 | Issue | 状態 |
 |------|------|-------|------|
 | Codex Hooks | `SessionEnd` イベント追加・`async` フィールド対応 | [#455](https://github.com/DIO0550/plugin-manager/issues/455) | 未着手 |
-| Codex Hooks | 有効化フラグ見直し（`codex_hooks` は deprecated alias・既定で有効） | [#456](https://github.com/DIO0550/plugin-manager/issues/456) | 未着手 |
+| Codex Hooks | 有効化フラグの自動追記を廃止し、明示的な無効化を警告 | [#456](https://github.com/DIO0550/plugin-manager/issues/456) | ✅ 完了 |
 | Copilot Skills | Personal スコープ（`~/.copilot/skills/`）対応 | [#457](https://github.com/DIO0550/plugin-manager/issues/457) | ✅ 完了 |
 | Copilot Hooks | 未マップイベント追随（`errorOccurred` / `preCompact` / `subagentStart`） | [#458](https://github.com/DIO0550/plugin-manager/issues/458) | 未着手 |
 | Cursor | Skills frontmatter `icon` / `color`・Subagents・Hooks 新イベント/新フィールド | [#459](https://github.com/DIO0550/plugin-manager/issues/459) | ✅ 完了 |

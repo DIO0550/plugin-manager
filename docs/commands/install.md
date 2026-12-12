@@ -20,8 +20,9 @@ plm install <source> [options]
 |------------|------|------------|
 | `--target` | ターゲット環境を指定 | 全ての有効なターゲット |
 | `--scope` | スコープを指定（personal/project） | `project` |
-| `--type` | コンポーネント種別でフィルタ（skill, agent, command, instruction） | 全種別 |
+| `--type` | コンポーネント種別でフィルタ（skill, agent, command, instruction, hook） | 全種別 |
 | `--force` | キャッシュ済みでも再ダウンロード | - |
+| `--no-enable-flag` | 非推奨。Codex Hook 配置時の[設定確認](../reference/hooks-schema-mapping.md#codex-hooks-の設定確認)を省略 | 配置先の設定を読み取りのみで確認 |
 
 ## 使用例
 
@@ -69,7 +70,7 @@ plm install owner/repo --scope personal
 $ plm install formatter@my-market
 
 ? Select target(s) to deploy: (use space to select, enter to confirm)
-> [x] codex   - Skills, Agents, Instructions
+> [x] codex   - Skills, Agents, Instructions, Hooks
   [x] copilot - Skills, Agents, Prompts, Instructions
 
 ? Select scope:
@@ -125,6 +126,9 @@ Please specify: plm install formatter@<marketplace>
 | Skills | `~/.codex/skills/<marketplace>/<plugin>/<skill>/` | `.codex/skills/<marketplace>/<plugin>/<skill>/` |
 | Agents | `~/.codex/agents/<marketplace>/<plugin>/` | `.codex/agents/<marketplace>/<plugin>/` |
 | Instructions | `~/.codex/AGENTS.md` | `AGENTS.md` |
+| Hooks | `~/.codex/hooks.json` | `.codex/hooks.json` |
+
+Codex の Hooks は既定で有効です。PLM は `config.toml` を変更せず、明示的な無効化を警告します。
 
 ### Copilot
 

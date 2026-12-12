@@ -102,6 +102,7 @@ pub struct PluginInstallOutcome {
     pub failed: usize,
     pub error: Option<String>,
     pub failure_lines: Vec<String>,
+    pub hook_warning: Option<String>,
 }
 
 impl PluginInstallOutcome {
@@ -118,6 +119,7 @@ impl PluginInstallOutcome {
             failed: 0,
             error: None,
             failure_lines: Vec::new(),
+            hook_warning: None,
         }
     }
 
@@ -134,6 +136,7 @@ impl PluginInstallOutcome {
             failed: 0,
             error: Some(error.into()),
             failure_lines: Vec::new(),
+            hook_warning: None,
         }
     }
 
