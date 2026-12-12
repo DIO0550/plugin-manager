@@ -3,7 +3,16 @@
   "enabledPlugins": {
     "rust-analyzer-lsp@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": true,
-    "spec-plugin@d-market-spec": true
+    "spec-plugin@d-market-spec": true,
+    "harness-core@agent-harness": true
   },
-  "plansDirectory": "./.specs"
+  "plansDirectory": "./.specs",
+  "extraKnownMarketplaces": {
+    "agent-harness": {
+      "source": {
+        "source": "github",
+        "repo": "DIO0550/agent-harness"
+      }
+    }
+  }
 }

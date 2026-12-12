@@ -254,6 +254,8 @@ Installed components are tracked in `components.json` for each scope.
 
 ## Development
 
+See the [development harness guide (Japanese)](harness/README.md) for Git hook setup and pre-PR checks.
+
 ```bash
 # Build
 cargo build

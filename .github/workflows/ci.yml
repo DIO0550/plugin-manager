@@ -95,7 +95,10 @@ jobs:
       - name: Build binary for tests
         run: cargo build
 
+      # assert_cmd の既存テストが Cargo のテスト出力先から実行ファイルを推測しないようにする。
       - run: cargo test
+        env:
+          CARGO_BIN_EXE_plm: ${{ github.workspace }}/target/debug/plm
 
   audit:
     name: Security Audit

@@ -1,0 +1,179 @@
+format: "<emoji> [<tag>]: #<issue> <subject>"
+
+types:
+  basic:
+    - emoji: "🎉"
+      tag: "Initial Commit"
+      description: "最初のコミット"
+    - emoji: "✨"
+      tag: "New Feature"
+      description: "新機能"
+    - emoji: "🐛"
+      tag: "Bug Fix"
+      description: "バグ修正"
+    - emoji: "🚑"
+      tag: "Hotfix"
+      description: "ホットフィックス"
+    - emoji: "🩹"
+      tag: "Quick Fix"
+      description: "簡単な修正"
+    - emoji: "♻️"
+      tag: "Refactoring"
+      description: "リファクタリング"
+    - emoji: "🎨"
+      tag: "Structure"
+      description: "コード構造改善"
+    - emoji: "🔥"
+      tag: "Remove"
+      description: "削除"
+    - emoji: "🚚"
+      tag: "Move"
+      description: "ファイル移動/リネーム"
+    - emoji: "🚧"
+      tag: "WIP"
+      description: "作業中"
+    - emoji: "💥"
+      tag: "Breaking"
+      description: "破壊的変更"
+
+  performance_quality:
+    - emoji: "🚀"
+      tag: "Performance"
+      description: "パフォーマンス"
+    - emoji: "🧪"
+      tag: "Tests"
+      description: "テスト"
+    - emoji: "✅"
+      tag: "Tests Pass"
+      description: "テスト通過"
+    - emoji: "🔒"
+      tag: "Security"
+      description: "セキュリティ"
+    - emoji: "🏷️"
+      tag: "Types"
+      description: "型定義"
+    - emoji: "🦺"
+      tag: "Validation"
+      description: "バリデーション"
+
+  docs_config:
+    - emoji: "📝"
+      tag: "Doc"
+      description: "ドキュメント"
+    - emoji: "🔧"
+      tag: "Config"
+      description: "設定ファイル"
+    - emoji: "🔐"
+      tag: "Env"
+      description: "環境変数"
+
+  dependencies:
+    - emoji: "➕"
+      tag: "Add Dep"
+      description: "依存関係追加"
+    - emoji: "➖"
+      tag: "Remove Dep"
+      description: "依存関係削除"
+    - emoji: "⬆️"
+      tag: "Upgrade Dep"
+      description: "依存関係更新"
+    - emoji: "⬇️"
+      tag: "Downgrade Dep"
+      description: "依存関係ダウングレード"
+
+  infra_cicd:
+    - emoji: "👷"
+      tag: "CI"
+      description: "CI/CD"
+    - emoji: "🐳"
+      tag: "Docker"
+      description: "Docker"
+    - emoji: "🧱"
+      tag: "Infra"
+      description: "インフラ"
+    - emoji: "📦"
+      tag: "Release"
+      description: "リリース"
+    - emoji: "🚢"
+      tag: "Deploy"
+      description: "デプロイ"
+
+decision_record:
+  # 件名・本文は英語で書く。
+  # コミット本文に変更内容と意思決定（背景・採用理由・代替案・影響とトレードオフ）をどこまで書くか
+  #   off      : 本文を書かない（subjectのみ）
+  #   minimal  : 変更内容 + 採用理由
+  #   standard : 変更内容 + 背景 / 採用理由 / 影響とトレードオフ
+  #   detailed : standard + 代替案 + 参考
+  mode: "detailed"
+
+  # 本文の書き出し（off を除く全 mode 共通）:
+  # subject 直後に「何をしたか」の要約を箇条書きで書く。見出しは付けない
+  summary:
+    style: "bullet"
+    heading: ""
+
+  # 該当する変更は mode を 1 段階上げる（最上位 detailed のまま据え置き）
+  escalate_when:
+    - "アーキテクチャ・設計方針の変更"
+    - "破壊的変更"
+    - "外部に公開するAPI・仕様の変更"
+    - "パフォーマンス・セキュリティ上のトレードオフを伴う変更"
+    - "非自明な回避策(workaround)の導入"
+    - "依存関係の追加・削除"
+
+  # 該当する変更は mode を 1 段階下げる（例: detailed -> standard / standard -> minimal）
+  skip_when:
+    - "タイポ修正"
+    - "フォーマッタ・Lintの自動修正"
+    - "生成物・スナップショットの更新"
+    - "WIPコミット"
+
+  # mode ごとに出力するセクション（sections の key を並べる）
+  modes:
+    "off": []   # YAML 1.1 では off が真偽値になるためクォートする
+    "minimal": ["why"]
+    "standard": ["background", "why", "impact"]
+    "detailed": ["background", "why", "alternatives", "impact", "refs"]
+
+  sections:
+    - key: "background"
+      title: "Background"
+      prompt: "この変更が必要になった経緯・課題・制約。diffから読み取れない前提を書く"
+    - key: "why"
+      title: "Rationale"
+      prompt: "その方法を採用した理由。「何をしたか」は変更内容に任せ、「なぜそうしたか」を書く"
+    - key: "alternatives"
+      title: "Alternatives"
+      prompt: "検討したが採用しなかった案と却下理由。再検討しうる条件があれば併記する"
+    - key: "impact"
+      title: "Impact"
+      prompt: "既存挙動・互換性・運用への影響、受け入れたトレードオフ"
+    - key: "refs"
+      title: "References"
+      prompt: "Issue・PR・設計ドキュメント・外部資料へのリンク"
+
+  format:
+    # 見出しは "<title>:" を単独行に置く。
+    # 行頭 '#' はエディタ経由の編集時にgitがコメント行として除去しうるため使わない
+    heading_style: "<title>:"
+    wrap_width: 72
+    subject_max_length: 72
+
+rules:
+  granularity: "1コミット = 1つの最小単位の変更"
+  language: "English"
+  independence: "コミット単体で意味をなす"
+  build: "各コミットでビルドが通る"
+  forbidden_commands:
+    - "git add ."
+    - "git add --all"
+    - "git add -A"
+    - "git add -a"
+  forbidden_messages:
+    - "修正"
+    - "対応"
+    - "調整"
+    - "更新"
+    - "fix"
+    - "update"

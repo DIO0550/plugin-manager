@@ -1,0 +1,64 @@
+{
+  "answers": {
+    "check_commands": [
+      "cargo fmt --all -- --check",
+      "cargo check --locked",
+      "cargo clippy --locked -- -D warnings",
+      "cargo build --locked",
+      "cargo test --locked"
+    ],
+    "summary": "PLM は複数の AI 開発環境でプラグインの導入・変換・同期を行う Rust 2021 製の CLI / TUI。応答は日本語、コミットメッセージは英語にする。"
+  },
+  "check_commands": [
+    "cargo fmt --all -- --check",
+    "cargo check --locked",
+    "cargo clippy --locked -- -D warnings",
+    "cargo build --locked",
+    "cargo test --locked"
+  ],
+  "files": {
+    ".claude/rules": "bdf691d465ab1baf5e5305f25a2777f9dfd7abe3b93092751fd30d9452fb1a62",
+    ".claude/settings.json": "59ee4b77e5c12e7bb625e0cc601671381f48a92530c475b65249c31710cfd3f7",
+    ".github/ISSUE_TEMPLATE/bugfix.yml": "7c78125de54d0e851258298eacf758d457fd92136597d8451a71bda373f37d1f",
+    ".github/ISSUE_TEMPLATE/epic.yml": "2a0d9a9f2f7bea3bcf70e89110d260b771ff041505d8e8c4adb623a8ceca4cc3",
+    ".github/ISSUE_TEMPLATE/feature.yml": "9baf241155da7495750de0a827f06d81890fedf32706507d774441b7da1dc69c",
+    ".github/ISSUE_TEMPLATE/investigation.yml": "5fbede8fc6361c3fadd555b0f519d2e048e7a65af72423b2675830980899e6a3",
+    ".github/ISSUE_TEMPLATE/perf.yml": "fa35868f640e1a38719f98f81b2094c228744458bdf7cf6f65dd03b0aaf8a7c8",
+    ".github/ISSUE_TEMPLATE/refactor.yml": "4502d2ae2b1dda8ab6126fc7066e0dc0137f983e673ba8124868d3d828ce1abb",
+    ".github/scripts/check-pr-closing-issue-cases.sh": "ea9ea5778653b9e058522644e9d522ef327f124f3c76c0ee9b19ea3881c86cfd",
+    ".github/scripts/check-pr-closing-issue.sh": "19bb97990ddc142cbc6c9cd007bdc946dd0c4a27afbe59fc66f03e87a9eab47d",
+    ".github/workflows/harness.yml": "f8c80874ec85178c75cdd0e853a4a5ea15b1d425d668a5762f6afce5fba4129c",
+    ".github/workflows/pr-closing-issue.yml": "474e3e39fe8ec7a9e8f351f8fd1247f4d739fe69c42fc32db4a8015e36964f3f",
+    ".github/workflows/stack-checks.yml": "219b7cefe2b0efd710631691de12b93176d6ad67e1ded865e8c9f23fefebd77b",
+    "AGENTS.md": "20f4c04ce790ebf711b91fb6e1ea109452a4f77d3161d787140f51882324cb23",
+    "CLAUDE.md": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9",
+    "harness/case-law/README.md": "921472efabc2ac6d30c9301d4dc20cf40a508d92929570a1b760197c845208a3",
+    "harness/case-law/architecture.md": "28fc163d7dc8b6846a500ad760b39fb7b8365d8c0f77cc5d90648c24566a03d8",
+    "harness/case-law/coding.md": "53d8ccebf966f937119945512cb0a00329e8eee45bc2cd148cbe8688cbe7581a",
+    "harness/case-law/naming.md": "97b7ed879423723531c8df9b982bf467aea8f50a43a4dbdcdd3d2181f4637cab",
+    "harness/case-law/planning.md": "a726d5a1ffed61abf81df12ea259bc1931786b427c444a9f54dcd48b0780baa4",
+    "harness/case-law/process.md": "42a3f4ebf4df9c3080fe633cef165a2bdb04a21dbf83d90b92a9e1dc8a87dd38",
+    "harness/case-law/testing.md": "49c493d4b7ca9689849d358b57d5ac660e6d8afad152408400a76ac6ee39aa16",
+    "harness/case-law/ui.md": "4cef8292f68eeb77c7f8819557ba66809148f852f7172e16a5dd41ba34cdfc0d",
+    "harness/githooks/README.md": "83359844dab066cb41c933ceda72485bb3a7ac87918e9f8c3693f2b1f96142f2",
+    "harness/githooks/pre-push": "5c2437d4874285479d31857e0a7b44c136f778020ba18bdcd905c30307f71742",
+    "harness/githooks/set-hooks-path.sh": "9d6e9884f0df554a0684b2a07719d5a4d03f41a4fb0ccc4435e40958f1669942",
+    "harness/records/README.md": "621b0a44553a562ee88c00009dbb1dabb061cca8ff3a68d2df9d9a8e2feb694b",
+    "harness/records/always-loaded-cap": "cb70dd73c714ef5a42f7072000c6e868d7c804d24d2de882a48b4cfb587a5952",
+    "harness/records/count-cases.sh": "6e267c5661388b2f87b93245559cada3247f03818b11d578c0a7937517181714",
+    "harness/records/count.sh": "1091e6be4dedee0cb6df21eec54cf01f2eccf2a8316dd52d4cab353b329f9179",
+    "harness/records/frontmatter-cases.txt": "d040e5e6849a30dba72b0ad92bc1a3b03cb1810511609cf68e646dc88b86dbac",
+    "rules/coding.md": "a842d4f6f21e508708b1ac9fa8289c55f78ae5e1a4cd802415bec75a79c92b9d",
+    "rules/naming.md": "4185b45ef822fbfec9bb79303a7c5e38621cb9511b181af63eb6618f136d5762",
+    "rules/process.md": "e9a519bb98bde33369436fbff30c86188394e9d4d5de521a9d45d0f2d7a603c9",
+    "rules/rule-upkeep.md": "e49f325ca7bb765f9b7fd1aea94a36686cd4317a1efceeb4d3d6893dab6eb432",
+    "rules/rust.md": "abdf67246f8ab7f1ecc4bd617e729e23e5f511e203dad2aa24879a0735d512c6",
+    "rules/structure.md": "7d7a62f4b660211207f662881e59b8ba957a6004bf12c679c4d2a38ab0af2d7e",
+    "rules/testing.md": "238c23b8ea66ec0ca53d87e8e2f5fb438871950dbeb5015d044808873bdbe705"
+  },
+  "plugin_version": "0.3.8",
+  "source_commit": "84dd7aa9ea602786f55df9858aad82326b46ebd7",
+  "stacks": [
+    "rust"
+  ]
+}
