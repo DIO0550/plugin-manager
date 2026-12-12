@@ -4,7 +4,7 @@ use crate::hooks::converter::ToolMap;
 pub(crate) struct CodexToolMap;
 
 impl ToolMap for CodexToolMap {
-    fn map_tool(&self, tool: &str) -> String {
-        tool.trim().to_string()
+    fn map_tool<'a>(&self, tool: &'a str) -> Option<&'a str> {
+        Some(tool.trim())
     }
 }

@@ -819,30 +819,35 @@ Codex は `command` / `mcp_tool` を実行し、`prompt` / `agent` を parse 後
 
 ### 10.4 サポートツール名（matcher 用）
 
-Antigravity のツール名は Claude Code / Copilot と大きく異なる。matcher 変換時に必須。
+[公式の Matcher / Supported tools](https://antigravity.google/docs/hooks/)（2026-12-12 確認）によると、
+`PreToolUse` と `PostToolUse` は実際に呼ばれたツール名と照合する。
+Antigravity は旧名を現行名に読み替えないため、PLM が Claude Code 形式を変換する時点で次の名前を出力する。
 
-| カテゴリ | Antigravity ツール名（例） |
-|----------|---------------------------|
-| ファイル | `view_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`, `list_dir`, `find_by_name` |
-| 検索 | `grep_search`, `search_web`, `read_url_content` |
-| 実行 | `run_command`, `manage_task`, `schedule`, `list_permissions`, `ask_permission` |
-| エージェント | `invoke_subagent`, `define_subagent`, `send_message`, `manage_subagents` |
-| その他 | `ask_question`, `generate_image` |
+| Claude Code | Antigravity に出力する名前 | 備考 |
+|-------------|----------------------------|------|
+| `Read` | `read_file` | ファイルの読み取り |
+| `Write` | `write_file` | ファイルの作成・書き込み |
+| `Edit` | `edit_file` | ファイル内の文字列置換 |
+| `Bash` | `run_command` | コマンドの実行 |
+| `Agent` | `invoke_subagent` | サブエージェントの呼び出し |
+| `Glob` | `find_by_name` | カスタムエージェントで明示した場合のみ |
+| `Grep` | `grep_search` | カスタムエージェントで明示した場合のみ |
+| `MultiEdit` | 警告して除外 | 複数の置換をまとめる操作に相当するツールを確認できない |
+| `WebFetch` | 警告して除外 | 現行の Hooks 一覧では指定 URL の取得に対応する名前を確認できない |
 
-#### Claude Code → Antigravity（matcher 用の代表マッピング）
+`find_by_name` と `grep_search` は [変更履歴 v1.2.7](https://antigravity.google/docs/changelog/) で
+標準のツールから外れた。カスタムエージェントの `tools` に明示すれば利用できるため、既存の対応を維持する。
+Web 検索の `search_web` は URL 取得とは用途が異なる。`WebSearch` の自動変換は未実装。
 
-| Claude Code | Antigravity | 備考 |
-|-------------|-------------|------|
-| `Bash` | `run_command` | |
-| `Read` | `view_file` | |
-| `Write` | `write_to_file` | |
-| `Edit` | `replace_file_content` | |
-| `MultiEdit` | `multi_replace_file_content` | |
-| `Glob` | `find_by_name` | |
-| `Grep` | `grep_search` | |
-| `WebFetch` | `read_url_content` | |
-| `WebSearch` | `search_web` | |
-| `Agent` | `invoke_subagent` | 近似 |
+#### 複数指定と警告
+
+- 単独名と `|` 区切りの選択肢を変換し、同じ出力名は最初の位置にだけ残す。
+  例えば `Read|Edit|read_file|Bash` は `read_file|edit_file|run_command` になる。
+- `Read|MultiEdit` は `read_file` を残し、`MultiEdit` 単独ならそのグループを出力しない。
+  `plm install` と `plm import` は除外した条件とイベント名を標準エラーに表示する。
+- matcher の省略、明示した `""` と `"*"` は全ツールに一致する。変換時に選択肢がなくなっても、これらの指定には置き換えない。
+- 対応表にない独自名や `mcp_.*` などはそのまま扱う。エスケープ、文字クラス、グループを含む正規表現は式全体を保持する。
+  Antigravity 形式の命名済みフックは変換せずに配置する。
 
 ### 10.5 stdin / stdout 契約
 

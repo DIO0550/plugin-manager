@@ -41,12 +41,9 @@ pub(crate) const CURSOR_TOOL_ENTRIES: &[ToolBridge] = &[
 pub(crate) struct CursorToolMap;
 
 impl ToolMap for CursorToolMap {
-    fn map_tool(&self, tool: &str) -> String {
+    fn map_tool<'a>(&self, tool: &'a str) -> Option<&'a str> {
         let trimmed = tool.trim();
         let hook_tool = HookTool::from_str(trimmed);
-        match to_target_tool(CURSOR_TOOL_ENTRIES, &hook_tool) {
-            Some(target) => target.to_string(),
-            None => trimmed.to_string(),
-        }
+        to_target_tool(CURSOR_TOOL_ENTRIES, &hook_tool).or(Some(trimmed))
     }
 }

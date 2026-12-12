@@ -199,3 +199,121 @@ fn test_convert_excludes_http_and_stub_hooks() {
         ConversionWarning::UnsupportedHookType { hook_type, .. } if hook_type == "prompt"
     )));
 }
+
+fn convert_tool_groups(groups: serde_json::Value) -> super::ConvertOutcome {
+    let input = json!({"hooks": {"PreToolUse": groups, "PostToolUse": groups}});
+    convert(&input.to_string(), TargetKind::Antigravity).unwrap()
+}
+
+fn tool_group(matcher: &str) -> serde_json::Value {
+    json!({"matcher": matcher, "hooks": [{"type": "command", "command": "./check.sh"}]})
+}
+
+#[test]
+fn file_matchers_use_current_tool_names_in_both_events() {
+    let groups = json!([tool_group("Read"), tool_group("Write"), tool_group("Edit")]);
+    let result = convert_tool_groups(groups);
+    let expected = json!([
+        tool_group("read_file"),
+        tool_group("write_file"),
+        tool_group("edit_file")
+    ]);
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(result.json[DEFAULT_HOOK_NAME][event], expected, "{event}");
+    }
+    assert!(result.warnings.is_empty());
+}
+
+#[test]
+fn alternatives_keep_the_first_occurrence_of_each_mapped_tool() {
+    let matcher = "Read | Edit | read_file | Write | Bash | Edit | run_command";
+    let result = convert_tool_groups(json!([tool_group(matcher)]));
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(
+            result.json[DEFAULT_HOOK_NAME][event][0]["matcher"],
+            "read_file|edit_file|write_file|run_command",
+            "{event}"
+        );
+    }
+}
+
+#[test]
+fn unsupported_alternatives_warn_without_removing_supported_tools() {
+    let result = convert_tool_groups(json!([tool_group("MultiEdit|Bash|WebFetch|Bash")]));
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(
+            result.json[DEFAULT_HOOK_NAME][event][0]["matcher"],
+            "run_command"
+        );
+        for tool in ["MultiEdit", "WebFetch"] {
+            assert!(result
+                .warnings
+                .contains(&ConversionWarning::UnsupportedMatcher {
+                    event: event.into(),
+                    tool: tool.into(),
+                }));
+        }
+    }
+}
+
+#[test]
+fn unsupported_single_matcher_warns_even_when_the_event_is_removed() {
+    let result = convert_tool_groups(json!([tool_group("MultiEdit")]));
+    assert_eq!(result.json[DEFAULT_HOOK_NAME], json!({}));
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert!(result
+            .warnings
+            .contains(&ConversionWarning::UnsupportedMatcher {
+                event: event.into(),
+                tool: "MultiEdit".into(),
+            }));
+    }
+}
+
+#[test]
+fn unsupported_groups_never_become_unconditional() {
+    let groups = json!([
+        tool_group("MultiEdit"),
+        tool_group("WebFetch|MultiEdit"),
+        tool_group("MultiEdit|  "),
+        tool_group("MultiEdit|*"),
+        tool_group("Bash")
+    ]);
+    let result = convert_tool_groups(groups);
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(
+            result.json[DEFAULT_HOOK_NAME][event],
+            json!([tool_group("run_command")]),
+            "{event}"
+        );
+    }
+}
+
+#[test]
+fn pipes_inside_regular_expressions_do_not_split_tool_names() {
+    let groups = json!([
+        tool_group(r"foo\|MultiEdit"),
+        tool_group("^[^|MultiEdit|]+$"),
+        tool_group("^(Read|MultiEdit|Write)$")
+    ]);
+    let result = convert_tool_groups(groups.clone());
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(result.json[DEFAULT_HOOK_NAME][event], groups, "{event}");
+    }
+    assert!(result.warnings.is_empty());
+}
+
+#[test]
+fn explicit_wildcards_and_native_patterns_survive_conversion() {
+    let groups = json!([
+        {"hooks": [{"type": "command", "command": "./check.sh"}]},
+        tool_group(""),
+        tool_group("*"),
+        tool_group("call_mcp_tool|mcp_.*|browser_.*")
+    ]);
+    let result = convert_tool_groups(groups.clone());
+    for event in ["PreToolUse", "PostToolUse"] {
+        assert_eq!(result.json[DEFAULT_HOOK_NAME][event], groups, "{event}");
+    }
+    assert!(result.warnings.is_empty());
+}

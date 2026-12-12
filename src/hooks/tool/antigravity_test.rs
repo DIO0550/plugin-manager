@@ -6,20 +6,25 @@ use crate::hooks::converter::ToolMap;
 #[test]
 fn test_antigravity_tool_map_known_tools() {
     let map = AntigravityToolMap;
-    assert_eq!(map.map_tool("Bash"), "run_command");
-    assert_eq!(map.map_tool("Read"), "view_file");
-    assert_eq!(map.map_tool("Write"), "write_to_file");
-    assert_eq!(map.map_tool("Edit"), "replace_file_content");
-    assert_eq!(map.map_tool("MultiEdit"), "multi_replace_file_content");
-    assert_eq!(map.map_tool("Glob"), "find_by_name");
-    assert_eq!(map.map_tool("Grep"), "grep_search");
-    assert_eq!(map.map_tool("WebFetch"), "read_url_content");
-    assert_eq!(map.map_tool("Agent"), "invoke_subagent");
+    assert_eq!(map.map_tool("Bash"), Some("run_command"));
+    assert_eq!(map.map_tool("Read"), Some("read_file"));
+    assert_eq!(map.map_tool("Write"), Some("write_file"));
+    assert_eq!(map.map_tool("Edit"), Some("edit_file"));
+    assert_eq!(map.map_tool("Glob"), Some("find_by_name"));
+    assert_eq!(map.map_tool("Grep"), Some("grep_search"));
+    assert_eq!(map.map_tool("Agent"), Some("invoke_subagent"));
 }
 
 #[test]
 fn test_antigravity_tool_map_unknown_passthrough() {
     let map = AntigravityToolMap;
-    assert_eq!(map.map_tool("run_command"), "run_command");
-    assert_eq!(map.map_tool("CustomTool"), "CustomTool");
+    assert_eq!(map.map_tool("run_command"), Some("run_command"));
+    assert_eq!(map.map_tool("CustomTool"), Some("CustomTool"));
+}
+
+#[test]
+fn tools_without_an_equivalent_have_no_mapping() {
+    let map = AntigravityToolMap;
+    assert_eq!(map.map_tool("MultiEdit"), None);
+    assert_eq!(map.map_tool("WebFetch"), None);
 }

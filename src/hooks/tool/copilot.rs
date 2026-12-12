@@ -54,13 +54,10 @@ const COPILOT_REVERSE_ONLY_TOOL_ENTRIES: &[ToolBridge] = &[ToolBridge {
 pub(crate) struct CopilotToolMap;
 
 impl ToolMap for CopilotToolMap {
-    fn map_tool(&self, tool: &str) -> String {
+    fn map_tool<'a>(&self, tool: &'a str) -> Option<&'a str> {
         let trimmed = tool.trim();
         let hook_tool = HookTool::from_str(trimmed);
-        match to_target_tool(COPILOT_TOOL_ENTRIES, &hook_tool) {
-            Some(target) => target.to_string(),
-            None => trimmed.to_string(),
-        }
+        to_target_tool(COPILOT_TOOL_ENTRIES, &hook_tool).or(Some(trimmed))
     }
 }
 
