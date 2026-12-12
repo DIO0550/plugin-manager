@@ -231,6 +231,8 @@ PLMの設定は `~/.plm/config.toml` に保存されます。
 
 ## 開発
 
+[開発ハーネスの導入と使い方](harness/README.md) に、初回の Git フック設定と PR 前の検査をまとめています。
+
 ```bash
 # ビルド
 cargo build

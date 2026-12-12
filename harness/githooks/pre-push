@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# push 前の検査（git ネイティブのフック）。Claude Code の配線に依存しない最終網。
+#
+# 配線: bash harness/githooks/set-hooks-path.sh（git config core.hooksPath harness/githooks）
+#
+# ツールが無い環境では、そのツールを使う検査だけを飛ばして通す
+# （検査できないことを理由に止めても検査の質は上がらないため）。
+set -e
+
+cd "$(git rev-parse --show-toplevel)"
+
+bash harness/githooks/check.sh
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "pre-push: cargo が無いため Rust の検査を飛ばします" >&2
+  exit 0
+fi
+
+cargo fmt --all -- --check
+cargo check --locked
+cargo clippy --locked -- -D warnings
+cargo build --locked
+cargo test --locked

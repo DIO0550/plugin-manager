@@ -3,6 +3,8 @@ FROM rust:1-trixie
 USER root
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
+     jq \
+     python3 \
      pkg-config \
      libssl-dev \
      zip \

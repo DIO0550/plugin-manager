@@ -1,0 +1,36 @@
+# Issue フォームで選んだ種類を GitHub が自動付与できるようにする。
+# PR 由来のコードを実行せず、main に入った時点で足りないラベルだけを作る。
+name: harness-labels
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/ISSUE_TEMPLATE/**
+      - .github/workflows/harness-labels.yml
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency: harness-labels
+
+jobs:
+  labels:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 実装フローのラベルを用意する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          existing="$(gh api --paginate "repos/$GITHUB_REPOSITORY/labels" --jq '.[].name')"
+          for kind in feature bugfix perf refactor investigation; do
+            label="flow:$kind"
+            if grep -Fxiq "$label" <<<"$existing"; then
+              continue
+            fi
+            gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 1D76DB
+          done

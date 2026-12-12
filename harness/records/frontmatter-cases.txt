@@ -1,0 +1,91 @@
+# 規約の先頭の frontmatter のうち、`paths:` で読み込みを絞るもの（scoped）と、絞らずに常に読み込むもの（always）の入力の一覧。
+# count-cases.sh と harness-core プラグインの scaffold-cases.sh が、同じ入力で 2 つの数え方を確かめるために読む。
+#
+# 1 件は `=== <scoped|always> <名前> [crlf|crcrlf]` の見出しと、次の見出しまでの本文の行。scoped / always は Claude Code で確かめた答え。
+# crlf を付けた件は、書き出すときに各行の末尾へ CR を 1 つ、crcrlf は 2 つ付ける（このファイルには CR を置かない）。
+=== scoped list
+---
+paths:
+  - "src/**/*.ts"
+---
+# 規約（list）
+本文
+=== scoped scalar
+---
+paths: src/**/*.ts
+---
+# 規約（スカラー）
+本文
+=== scoped comma
+---
+paths: src/**/*.ts, lib/**/*.ts
+---
+# 規約（カンマ区切り）
+本文
+=== scoped crlf-list crlf
+---
+paths:
+  - "src/**/*.ts"
+---
+# 規約（CRLF の list）
+本文
+=== scoped crcr-list crcrlf
+---
+paths:
+  - "src/**/*.ts"
+---
+# 規約（CR が 2 つ重なる list）
+本文
+=== always empty
+---
+paths:
+---
+# 規約（空の paths）
+本文
+=== always empty-list
+---
+paths: []
+---
+# 規約（空の list）
+本文
+=== always capitalized
+---
+Paths:
+  - "src/**/*.ts"
+---
+# 規約（大文字の Paths）
+本文
+=== always unclosed
+---
+paths:
+  - "src/**/*.ts"
+# 規約（閉じていない frontmatter）
+本文
+=== always leading-blank
+
+---
+paths:
+  - "src/**/*.ts"
+---
+# 規約（先頭が空行）
+本文
+=== always description-only
+---
+description: 規約の説明だけ
+---
+# 規約（description だけ）
+本文
+=== always heading-first
+# 規約（先頭が見出し）
+---
+paths: src/**/*.ts
+---
+本文
+=== always other-key-list
+---
+paths:
+foo:
+  - "src/**/*.ts"
+---
+# 規約（paths: の後に別のキーが来て list が続く）
+本文
