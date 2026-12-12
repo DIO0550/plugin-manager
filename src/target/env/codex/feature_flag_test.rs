@@ -1,4 +1,5 @@
-use super::*;
+use super::FeatureFlagOutcome;
+use std::fs;
 use tempfile::TempDir;
 
 fn check_unchanged(input: &str) -> Option<String> {
