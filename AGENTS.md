@@ -30,7 +30,7 @@ cargo fmt --all -- --check
 cargo check --locked
 cargo clippy --locked -- -D warnings
 cargo build --locked
-cargo test --locked
+bash harness/githooks/test-cli.sh        # ビルドして実行ファイルを指定し、全テストを実行
 bash harness/githooks/set-hooks-path.sh  # クローンごとに一度
 bash harness/githooks/pre-push           # ハーネスと Rust の検査
 bash harness/records/count.sh            # 指摘の再発を集計

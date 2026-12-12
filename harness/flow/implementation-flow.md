@@ -27,6 +27,6 @@ harness-core の 8 フェーズに次の手順を加える。作業種別に固�
 ## 7〜8. PR とマージ後
 
 - フェーズ 7 の検査一覧は [pre-push の検査](../githooks/README.md) に置き換える。Rust の変更はコミット前にも整形・型検査・関連テストを実行する。
-  CLI バイナリを使うテストがあるので `cargo build --locked` を `cargo test --locked` より先に行う。
+  CLI を呼ぶテストには `bash harness/githooks/test-cli.sh` を使う。末尾にテスト名を渡すと対象を絞れる。
 - PR に変更理由、検証結果、`Closes #<番号>` を書く。CI、ハーネス、Issue の紐付けを確認し、マージは人に引き渡す。
 - マージ後に判断の変更を元の Issue に追記し、[評価記録](../records/README.md) を作る。続きは別 Issue で扱う。

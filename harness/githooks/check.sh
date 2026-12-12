@@ -18,6 +18,7 @@ fi
 
 bash harness/records/count.sh --ratchet
 bash harness/records/count-cases.sh
+bash harness/githooks/test-cli-cases.sh
 
 if ! command -v jq >/dev/null 2>&1; then
   echo 'jq がないためプラグイン設定と Issue の判定表を検査できません' >&2

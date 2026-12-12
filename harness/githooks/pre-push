@@ -20,5 +20,4 @@ fi
 cargo fmt --all -- --check
 cargo check --locked
 cargo clippy --locked -- -D warnings
-cargo build --locked
-cargo test --locked
+bash harness/githooks/test-cli.sh
