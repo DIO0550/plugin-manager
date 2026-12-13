@@ -1,15 +1,19 @@
-//! 本番モジュールの依存方向と、検査対象を区別するための回帰テスト。
+//! 本番モジュールの依存方向・循環依存の検査と回帰テスト。
 
 #[path = "architecture/check.rs"]
 mod check;
+#[path = "architecture/cycles_test.rs"]
+mod cycles_test;
+#[path = "architecture/known_cycles.rs"]
+mod known_cycles;
 
 use std::fs;
 use std::path::Path;
 use tempfile::TempDir;
 
 #[test]
-fn production_modules_respect_dependency_direction() {
-    let violations = check::violations(Path::new("src/main.rs"))
+fn production_modules_respect_dependency_rules() {
+    let violations = check::violations(Path::new("src/main.rs"), known_cycles::CYCLIC_EDGES)
         .unwrap_or_else(|error| panic!("本番モジュールの解析失敗: {error}"));
     assert!(violations.is_empty(), "\n{}", violations.join("\n"));
 }
@@ -31,7 +35,12 @@ impl Project {
     }
 
     fn violations(&self) -> Vec<String> {
-        check::violations(&self.0.path().join("main.rs")).expect("テスト用のソースを解析できない")
+        self.violations_with(&[])
+    }
+
+    fn violations_with(&self, known_cycles: &[&str]) -> Vec<String> {
+        check::violations(&self.0.path().join("main.rs"), known_cycles)
+            .expect("テスト用のソースを解析できない")
     }
 }
 
@@ -155,10 +164,10 @@ fn only_declared_modules_are_checked_including_explicit_paths() {
 fn unreadable_or_invalid_module_is_reported_with_its_path() {
     let project = Project::new("mod missing;");
     let main = project.0.path().join("main.rs");
-    let missing = check::violations(&main).expect_err("宣言済みファイルが存在しない");
+    let missing = check::violations(&main, &[]).expect_err("宣言済みファイルが存在しない");
     assert!(missing.to_string().contains("missing.rs"));
     project.write("missing.rs", "use crate::{");
-    let invalid = check::violations(&main).expect_err("Rust の構文が壊れている");
+    let invalid = check::violations(&main, &[]).expect_err("Rust の構文が壊れている");
     assert!(invalid.to_string().contains("missing.rs"));
 }
 
@@ -261,7 +270,7 @@ fn nested_inline_and_directory_modules_keep_their_top_level_owner() {
 #[test]
 fn a_recursive_path_is_reported_instead_of_recursing_indefinitely() {
     let project = Project::new(r#"#[path="main.rs"] mod plugin;"#);
-    let error = check::violations(&project.0.path().join("main.rs"))
+    let error = check::violations(&project.0.path().join("main.rs"), &[])
         .expect_err("自身を読み込もうとする mod 宣言は拒否する");
     assert!(error.to_string().contains("main.rs"));
 }
