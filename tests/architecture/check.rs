@@ -7,7 +7,7 @@ mod references;
 mod source;
 
 use cycles::DependencyGraph;
-use source::{Dependency, Source};
+use source::{Dependency, ModuleTree, Source};
 use std::path::Path;
 
 const UI: &[&str] = &["cli", "commands", "tui", "output"];
@@ -46,7 +46,8 @@ impl Dependency {
     }
 }
 
-/// 宣言された本番モジュールの依存違反と、不要になった循環の記録を返す。
+/// 本番モジュールの依存方向の違反、新たな循環依存、公開口の迂回を報告する。
+/// 循環の解消後に `known_cycles` に残った参照も返す。
 ///
 /// # Errors
 /// モジュールの読み込みや Rust 構文の解析に失敗した場合は、対象のパスを含むエラーを返す。
@@ -54,8 +55,11 @@ pub(super) fn violations(
     main: &Path,
     known_cycles: &[&str],
 ) -> Result<Vec<String>, source::SourceError> {
-    let tree = Source::module_tree(main)?;
-    let dependencies = tree.dependencies;
+    let ModuleTree {
+        dependencies,
+        public_paths,
+        ..
+    } = Source::module_tree(main)?;
     let directions = dependencies.iter().filter_map(|edge| {
         let reason = edge.violation()?;
         Some(format!("{}: {reason}", edge.reference()))
@@ -63,6 +67,6 @@ pub(super) fn violations(
     let cycles = DependencyGraph::new(&dependencies).violations(known_cycles);
     Ok(directions
         .chain(cycles)
-        .chain(tree.public_paths.violations())
+        .chain(public_paths.violations())
         .collect())
 }
