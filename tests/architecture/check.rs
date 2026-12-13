@@ -1,7 +1,8 @@
-//! PLM のモジュール間の依存方向、循環と公開口を検査する。
+//! PLM のモジュール間の依存方向、循環、公開口と外部クレートを検査する。
 
 mod configuration;
 mod cycles;
+mod external_crates;
 mod public_paths;
 mod references;
 mod source;
@@ -47,13 +48,14 @@ impl Dependency {
 }
 
 /// 本番モジュールの依存方向の違反、新たな循環依存、公開口の迂回を報告する。
-/// 循環の解消後に `known_cycles` に残った参照も返す。
+/// 外部クレートの境界違反と、解消後も記録に残った循環・外部参照も返す。
 ///
 /// # Errors
 /// モジュールの読み込みや Rust 構文の解析に失敗した場合は、対象のパスを含むエラーを返す。
 pub(super) fn violations(
     main: &Path,
     known_cycles: &[&str],
+    known_external: &[(&str, &str, usize)],
 ) -> Result<Vec<String>, source::SourceError> {
     let ModuleTree {
         dependencies,
@@ -67,6 +69,6 @@ pub(super) fn violations(
     let cycles = DependencyGraph::new(&dependencies).violations(known_cycles);
     Ok(directions
         .chain(cycles)
-        .chain(public_paths.violations())
+        .chain(public_paths.violations(main, known_external))
         .collect())
 }
