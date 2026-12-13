@@ -33,4 +33,5 @@ jq -e '
   echo '.claude/settings.json の harness-core とマーケットプレイス設定を確認してください' >&2
   exit 1
 }
+bash harness/hooks/architecture-cases.sh
 bash .github/scripts/check-pr-closing-issue-cases.sh

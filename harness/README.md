@@ -5,7 +5,7 @@
 ## 初回の準備
 
 1. シンボリックリンクを有効にして clone する。Windows では必要に応じて `git clone -c core.symlinks=true` を使う。
-2. Bash、Git、jq、Rust（rustfmt と Clippy を含む）を用意する。Claude Code のフックと更新には Python 3.11 以上、GitHub 操作には認証済みの gh を使う。
+2. Bash、Git、jq、Make、Python 3.11 以上、Rust（rustfmt と Clippy を含む）を用意する。GitHub 操作には認証済みの gh を使う。
 3. [Git フック](githooks/README.md) を設定し、下の検査を実行する。最後の集計は初回なら記録 0 件でよい。
 
 ```bash
@@ -17,6 +17,18 @@ bash harness/records/count.sh
 Claude Code では [プロジェクト設定](../.claude/settings.json) で `harness-core@agent-harness` を有効にする。
 初回にインストールを求められたら配布元を確認する。新しいセッションで `echo hook-canary` を単独実行し、
 フックが拒否するか確認する。通常のシェルや Codex には Claude Code のフックは適用されない。
+
+## エージェントの依存検査
+
+Claude Code は [プロジェクト設定](../.claude/settings.json)、ローカルの Codex は [hooks.json](../.codex/hooks.json) を使う。
+信頼できる作業ツリーで設定と[検査スクリプト](hooks/architecture.py)を確認し、`/hooks` で有効になっていることを確かめる。Codex では初回にフックを承認する。
+
+- `PreToolUse` は Bash の通常の `git commit` と `git push` の前に `make lint-architecture` を実行する。失敗すると終了コード 2 で操作を拒否し、診断を返す。
+- `Stop` は `src/` の Rust ソース、依存検査の Rust コード、`Cargo.toml`、`Cargo.lock` に未コミットの変更があるときに同じ検査を実行する。失敗したら修正を促す。終了の繰り返しを避けるため、`stop_hook_active` が真のときは再度止めない。
+
+検査対象はこのリポジトリの作業ツリー。部分ステージや別コミットの push では送信内容と異なることがある。同じ Bash 呼び出しの中で編集とコミットを続けると、操作前のフックは編集前の状態を検査する。
+シェルの別名、動的に生成したコマンド、API 経由の操作、ローカルフックを読み込まないクラウド環境では操作前に止められないことがある。
+[Git フックと CI](githooks/README.md) でも検査し、PR ではチェックアウトしたコードを判定する。
 
 ## Issue から記録まで
 

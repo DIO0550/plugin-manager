@@ -257,6 +257,28 @@ src/
     └── deployment/   # デプロイメント（ルート維持）
 ```
 
+## モジュール間の依存チェック
+
+リポジトリ直下の `make lint-architecture` で [統合テスト](../../tests/architecture.rs)（`cargo test --locked --test architecture`）を実行します。
+通常の `make lint` では Clippy の前にこの検査が走ります。[エージェントのフック](../../harness/README.md#エージェントの依存検査)、[pre-push と CI](../../harness/githooks/README.md) でも同じルールを使います。
+
+| 参照元 | 制約 |
+| --- | --- |
+| `main`・`cli`・`commands`・`tui`・`output` 以外 | `cli`・`commands`・`tui`・`output` を参照できない |
+| `fs`・`http` | 自分以外の内部モジュールでは `error` のみ参照できる |
+| `parser` | 上の制約に加えて `application`・`install`・`fs`・`http` を参照できない |
+
+例えば `src/plugin.rs:34: plugin → tui` と出たら、該当行で必要な判断を確認してください。
+画面での選択は呼び出し側で済ませ、結果を `plugin` に渡します。`commands → tui` は許可されます。
+`parser` で制限する `fs` は `crate::fs` を指し、標準ライブラリの `std::fs` は対象外です。
+
+### 検査の範囲
+
+- `src/main.rs` の `mod` 宣言からファイルとインラインモジュールをたどり、`foo.rs` と `foo/` 以下を同じ単位にまとめます。宣言された本番ソースの読み込み・構文解析に失敗すると検査も失敗します。
+- `test` を偽として `cfg` の `all`・`any`・`not` を評価します。`cfg(all(test, unix))` は除外し、`cfg(any(test, windows))` のように別の環境で有効になり得るコードは残します。
+- `syn` で `use`・`pub use`、式や型に書かれたパスを調べます。`crate`・`self`・`super`、グループ化した import、明示的な別名、クレート直下で import した名前を扱います。
+- マクロの引数・展開結果（`include!` を含む）、`cfg_attr` の展開、ワイルドカードで取り込んだ個々の名前、多段の再エクスポートや名前の隠蔽を含む完全な名前解決は対象外です。
+
 ## 依存クレート
 
 ```toml
