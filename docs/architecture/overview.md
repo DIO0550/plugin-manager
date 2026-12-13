@@ -272,6 +272,24 @@ src/
 画面での選択は呼び出し側で済ませ、結果を `plugin` に渡します。`commands → tui` は許可されます。
 `parser` で制限する `fs` は `crate::fs` を指し、標準ライブラリの `std::fs` は対象外です。
 
+### 外部クレートの利用場所
+
+| Rust でのクレート名 | 利用できる場所 |
+| --- | --- |
+| `ratatui`、`crossterm` | `tui` 配下 |
+| `comfy_table`（Cargo では `comfy-table`） | `commands` 配下 |
+| `clap` | クレート直下の `main`、`cli`・`commands` 配下 |
+| `reqwest` | `http` 配下 |
+
+例えば `plugin` に `use reqwest as web;` を追加すると、ファイル名・行番号と、利用できる場所が `http` であることを表示します。
+`#[derive(clap::ValueEnum)]` や `::reqwest::Client::new()` のように、直接書いたパスも対象です。
+名前を付けて再公開された項目は、利用側の公開経路と、元の外部クレートの利用場所をそれぞれ検査します。
+
+[暫定記録](../../tests/architecture/known_external.rs) は `src` からの相対パスと、別名を解決した外部パスごとに出現数を固定しています。
+`use clap::ValueEnum;` と `#[derive(ValueEnum)]` が 1 回ずつなら計 2 件です。同じファイルで derive を増やしても検査に失敗します。
+参照を減らしたら `make lint-architecture` で残りの件数を確認し、同じ PR で記録を減らします。残りが 0 件なら該当する記録を削除します。
+新しい利用は許可されたモジュールに置いてください。
+
 ### 公開口を通して参照する
 
 子モジュールの項目を親が `pub use` または `pub(crate) use` で名前を付けて再公開している場合、親の外からはその名前を使います。
@@ -304,7 +322,7 @@ src/
 - `src/main.rs` の `mod` 宣言からファイルとインラインモジュールをたどり、`foo.rs` と `foo/` 以下を同じ単位にまとめます。宣言された本番ソースの読み込み・構文解析に失敗すると検査も失敗します。
 - `test` を偽として `cfg` の `all`・`any`・`not` を評価します。`cfg(all(test, unix))` は除外し、`cfg(any(test, windows))` のように別の環境で有効になり得るコードは残します。
 - `syn` で `use`・`pub use`、式や型に書かれたパスを調べます。`crate`・`self`・`super`、グループ化した import、明示的な別名、クレート直下で import した名前を扱います。
-- マクロの引数・展開結果（`include!` を含む）、`cfg_attr` の展開、ワイルドカードで取り込んだ個々の名前、多段の再エクスポートや名前の隠蔽を含む完全な名前解決は対象外です。
+- `derive` 以外のマクロの引数・展開結果（`include!` を含む）、`cfg_attr` の展開、ワイルドカードで取り込んだ個々の名前、名前の隠蔽などを含む完全な名前解決は対象外です。
 
 ## 依存クレート
 

@@ -1,10 +1,11 @@
-//! use 宣言と式・型のパスから、クレート直下まで遡る参照を取り出す。
+//! import、式、型、derive のパスから、本番コードが参照するモジュールとクレートを取り出す。
 
 use super::configuration::in_production;
-use super::public_paths::{ImportBinding, ImportScope, PathReference};
+use super::public_paths::{ImportBinding, ImportScope, PathReference, WrittenPath};
 use proc_macro2::Ident;
 use std::collections::BTreeMap;
 use syn::ext::IdentExt;
+use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 use syn::{Block, Item, ItemMod, Path, Stmt, UseTree, Visibility};
 
@@ -42,28 +43,54 @@ impl<'ast> References<'ast> {
     fn register_imports(&mut self, items: impl Iterator<Item = &'ast Item>) {
         let mut imports = Vec::new();
         for item in items {
-            let Item::Use(import) = item else { continue };
-            let active = in_production(&import.attrs) && import.leading_colon.is_none();
-            if !active {
-                continue;
+            match item {
+                Item::Mod(module) if in_production(&module.attrs) => {
+                    self.scope.declare(&module.ident)
+                }
+                Item::Use(import) if in_production(&import.attrs) => {
+                    imports.extend(Import::from_use(import));
+                }
+                Item::ExternCrate(import) if in_production(&import.attrs) => {
+                    let name = import
+                        .rename
+                        .as_ref()
+                        .map(|(_, id)| id)
+                        .unwrap_or(&import.ident);
+                    imports.push(Import {
+                        parts: vec![&import.ident],
+                        binding: Some(name),
+                        public: false,
+                        absolute: true,
+                    });
+                }
+                _ => {}
             }
-            let public = match &import.vis {
-                Visibility::Public(_) => true,
-                Visibility::Restricted(scope) => scope.path.is_ident("crate"),
-                Visibility::Inherited => false,
-            };
-            imports.extend(Import::leaves(&import.tree, Vec::new(), public));
         }
         for import in &imports {
             let Some(name) = import.binding else { continue };
-            self.scope.bind(name, &import.parts);
-            if matches!(import.parts.as_slice(), [root] if *root == "crate") {
+            let Some(path) = import.written() else {
+                continue;
+            };
+            if path.is_crate_root() {
                 self.crate_aliases.push(name);
             }
+            self.scope.bind(name, path);
         }
         for import in imports {
             self.record_import(import);
         }
+    }
+
+    fn record_path(&mut self, path: &Path) {
+        if path.get_ident().is_some_and(|id| !self.scope.is_bound(id)) {
+            return;
+        }
+        let parts = path.segments.iter().map(|part| &part.ident);
+        let Some(written) = WrittenPath::new(parts, path.leading_colon.is_some()) else {
+            return;
+        };
+        self.paths
+            .extend(self.scope.access(self.owner, written, None));
     }
 
     // 同名の外部クレートや子モジュールを内部のトップレベルモジュールと区別する。
@@ -90,8 +117,13 @@ impl<'ast> References<'ast> {
                 ImportBinding::Local(name)
             }
         });
-        self.paths
-            .extend(self.scope.access(self.owner, &import.parts, binding));
+        if let Some(path) = import.written() {
+            self.paths
+                .extend(self.scope.access(self.owner, path, binding));
+        }
+        if import.absolute {
+            return;
+        }
         let Some(target) = self.target(import.parts.into_iter()) else {
             return;
         };
@@ -110,9 +142,27 @@ struct Import<'ast> {
     parts: Vec<&'ast Ident>,
     binding: Option<&'ast Ident>,
     public: bool,
+    absolute: bool,
 }
 
 impl<'ast> Import<'ast> {
+    fn from_use(import: &'ast syn::ItemUse) -> Vec<Self> {
+        let public = match &import.vis {
+            Visibility::Public(_) => true,
+            Visibility::Restricted(scope) => scope.path.is_ident("crate"),
+            Visibility::Inherited => false,
+        };
+        let mut leaves = Self::leaves(&import.tree, Vec::new(), public);
+        for leaf in &mut leaves {
+            leaf.absolute = import.leading_colon.is_some();
+        }
+        leaves
+    }
+
+    fn written(&self) -> Option<WrittenPath> {
+        WrittenPath::new(self.parts.iter().copied(), self.absolute)
+    }
+
     fn leaves(tree: &'ast UseTree, mut parts: Vec<&'ast Ident>, public: bool) -> Vec<Self> {
         let binding = match tree {
             UseTree::Path(path) => {
@@ -143,6 +193,7 @@ impl<'ast> Import<'ast> {
             parts,
             binding,
             public,
+            absolute: false,
         }]
     }
 }
@@ -166,10 +217,12 @@ impl<'ast> Visit<'ast> for References<'ast> {
     }
 
     fn visit_block(&mut self, block: &'ast Block) {
-        let has_imports = block
-            .stmts
-            .iter()
-            .any(|stmt| matches!(stmt, Stmt::Item(Item::Use(_))));
+        let has_imports = block.stmts.iter().any(|stmt| {
+            matches!(
+                stmt,
+                Stmt::Item(Item::Use(_) | Item::ExternCrate(_) | Item::Mod(_))
+            )
+        });
         if !has_imports {
             return visit::visit_block(self, block);
         }
@@ -188,16 +241,24 @@ impl<'ast> Visit<'ast> for References<'ast> {
 
     fn visit_path(&mut self, path: &'ast Path) {
         if path.leading_colon.is_none() {
-            let parts = path.segments.iter().map(|part| &part.ident);
-            self.targets.extend(self.target(parts.clone()));
-            if path.segments.len() > 1 {
-                self.paths.extend(
-                    self.scope
-                        .access(self.owner, &parts.collect::<Vec<_>>(), None),
-                );
-            }
+            self.targets
+                .extend(self.target(path.segments.iter().map(|part| &part.ident)));
         }
+        self.record_path(path);
         visit::visit_path(self, path);
+    }
+
+    fn visit_attribute(&mut self, attr: &'ast syn::Attribute) {
+        if attr.path().is_ident("derive") {
+            let paths = attr.parse_args_with(Punctuated::<Path, syn::Token![,]>::parse_terminated);
+            if let Ok(paths) = paths {
+                for path in &paths {
+                    self.record_path(path);
+                }
+            }
+            return;
+        }
+        visit::visit_attribute(self, attr);
     }
 
     visit_production! {
