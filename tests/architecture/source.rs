@@ -1,6 +1,7 @@
 //! ファイルの配置ではなく mod 宣言に従って参照元と参照先を決める。
 
 use super::configuration::in_production;
+use super::public_paths::PublicPaths;
 use super::references::References;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -31,37 +32,31 @@ pub(super) struct Dependency {
 pub(super) struct Source {
     file: PathBuf,
     directory: PathBuf,
-    depth: usize,
-    from: String,
+    module: Vec<String>,
     inline: bool,
 }
 
 impl Source {
-    pub fn dependencies_of(main: &Path) -> Result<Vec<Dependency>, SourceError> {
+    pub fn module_tree(main: &Path) -> Result<ModuleTree, SourceError> {
         let root = Self {
             file: main.to_path_buf(),
             directory: main.parent().unwrap_or(Path::new("")).to_path_buf(),
-            depth: 0,
-            from: "main".into(),
+            module: Vec::new(),
             inline: false,
         };
         let mut tree = ModuleTree::default();
         tree.read(&root)?;
-        Ok(tree.dependencies)
+        Ok(tree)
     }
 
     fn child(&self, module: &ItemMod) -> Result<Self, SourceError> {
         let name = module.ident.unraw().to_string();
-        let from = if self.depth == 0 {
-            name.clone()
-        } else {
-            self.from.clone()
-        };
+        let mut path = self.module.clone();
+        path.push(name.clone());
         let mut child = Self {
             file: self.file.clone(),
             directory: self.directory.join(&name),
-            depth: self.depth + 1,
-            from,
+            module: path,
             inline: module.content.is_some(),
         };
         let explicit = module.attrs.iter().find(|a| a.path().is_ident("path"));
@@ -111,10 +106,11 @@ impl Source {
 }
 
 #[derive(Default)]
-struct ModuleTree {
+pub(super) struct ModuleTree {
     roots: BTreeMap<String, String>,
     active_files: BTreeSet<PathBuf>,
-    dependencies: Vec<Dependency>,
+    pub(super) dependencies: Vec<Dependency>,
+    pub(super) public_paths: PublicPaths,
 }
 
 impl ModuleTree {
@@ -135,8 +131,10 @@ impl ModuleTree {
     }
 
     fn scan(&mut self, source: &Source, items: &[Item]) -> Result<(), SourceError> {
-        let refs = References::new(items, source.depth);
-        if source.depth == 0 {
+        let refs = References::new(items, &source.module);
+        self.public_paths
+            .register((&source.module, &source.file), &refs.modules, refs.paths);
+        if source.module.is_empty() {
             for module in &refs.modules {
                 let name = module.ident.unraw().to_string();
                 self.roots.insert(name.clone(), name);
@@ -147,20 +145,21 @@ impl ModuleTree {
                 }
             }
         }
+        let from = source.module.first().map(String::as_str).unwrap_or("main");
         let mut seen = BTreeSet::new();
         for ident in refs.targets {
             let Some(to) = self.roots.get(&ident.unraw().to_string()) else {
                 continue;
             };
             let line = ident.span().start().line;
-            let is_new_dependency = to != &source.from && seen.insert((line, to));
+            let is_new_dependency = to != from && seen.insert((line, to));
             if !is_new_dependency {
                 continue;
             }
             self.dependencies.push(Dependency {
                 file: source.file.clone(),
                 line,
-                from: source.from.clone(),
+                from: from.to_string(),
                 to: to.clone(),
             });
         }

@@ -1,4 +1,4 @@
-//! 本番モジュールの依存方向・循環依存の検査と回帰テスト。
+//! 本番モジュールの依存方向・循環依存・公開口の検査と回帰テスト。
 
 #[path = "architecture/check.rs"]
 mod check;
@@ -6,6 +6,8 @@ mod check;
 mod cycles_test;
 #[path = "architecture/known_cycles.rs"]
 mod known_cycles;
+#[path = "architecture/public_paths_test.rs"]
+mod public_paths_test;
 
 use std::fs;
 use std::path::Path;

@@ -1,7 +1,8 @@
-//! PLM のトップレベルモジュール間の依存方向と循環を検査する。
+//! PLM のモジュール間の依存方向、循環と公開口を検査する。
 
 mod configuration;
 mod cycles;
+mod public_paths;
 mod references;
 mod source;
 
@@ -45,7 +46,7 @@ impl Dependency {
     }
 }
 
-/// 宣言された本番モジュールにある依存違反を、参照位置とともに返す。
+/// 宣言された本番モジュールの依存違反と、不要になった循環の記録を返す。
 ///
 /// # Errors
 /// モジュールの読み込みや Rust 構文の解析に失敗した場合は、対象のパスを含むエラーを返す。
@@ -53,11 +54,15 @@ pub(super) fn violations(
     main: &Path,
     known_cycles: &[&str],
 ) -> Result<Vec<String>, source::SourceError> {
-    let dependencies = Source::dependencies_of(main)?;
+    let tree = Source::module_tree(main)?;
+    let dependencies = tree.dependencies;
     let directions = dependencies.iter().filter_map(|edge| {
         let reason = edge.violation()?;
         Some(format!("{}: {reason}", edge.reference()))
     });
     let cycles = DependencyGraph::new(&dependencies).violations(known_cycles);
-    Ok(directions.chain(cycles).collect())
+    Ok(directions
+        .chain(cycles)
+        .chain(tree.public_paths.violations())
+        .collect())
 }

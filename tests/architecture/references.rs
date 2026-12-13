@@ -1,11 +1,12 @@
 //! use 宣言と式・型のパスから、クレート直下まで遡る参照を取り出す。
 
 use super::configuration::in_production;
+use super::public_paths::{ImportBinding, ImportScope, PathReference};
 use proc_macro2::Ident;
 use std::collections::BTreeMap;
 use syn::ext::IdentExt;
 use syn::visit::{self, Visit};
-use syn::{Block, Item, ItemMod, ItemUse, Path, Stmt, UseTree};
+use syn::{Block, Item, ItemMod, Path, Stmt, UseTree, Visibility};
 
 pub(super) struct References<'ast> {
     pub modules: Vec<&'ast ItemMod>,
@@ -13,20 +14,24 @@ pub(super) struct References<'ast> {
     pub root_imports: BTreeMap<String, String>,
     crate_aliases: Vec<&'ast Ident>,
     in_block: bool,
-    depth: usize,
+    owner: &'ast [String],
+    scope: ImportScope,
+    pub paths: Vec<PathReference>,
 }
 
 impl<'ast> References<'ast> {
-    pub fn new(items: &'ast [Item], depth: usize) -> Self {
+    pub fn new(items: &'ast [Item], owner: &'ast [String]) -> Self {
         let mut refs = Self {
             modules: Vec::new(),
             targets: Vec::new(),
             root_imports: BTreeMap::new(),
             crate_aliases: Vec::new(),
             in_block: false,
-            depth,
+            owner,
+            scope: ImportScope::default(),
+            paths: Vec::new(),
         };
-        refs.register_aliases(items.iter());
+        refs.register_imports(items.iter());
         for item in items {
             refs.visit_item(item);
         }
@@ -34,24 +39,36 @@ impl<'ast> References<'ast> {
     }
 
     // use は宣言より前のパスにも有効なため、ブロックに入る時点で別名を把握する。
-    fn register_aliases(&mut self, items: impl Iterator<Item = &'ast Item>) {
+    fn register_imports(&mut self, items: impl Iterator<Item = &'ast Item>) {
+        let mut imports = Vec::new();
         for item in items {
             let Item::Use(import) = item else { continue };
-            if !in_production(&import.attrs) {
+            let active = in_production(&import.attrs) && import.leading_colon.is_none();
+            if !active {
                 continue;
             }
-            let UseTree::Rename(rename) = &import.tree else {
-                continue;
+            let public = match &import.vis {
+                Visibility::Public(_) => true,
+                Visibility::Restricted(scope) => scope.path.is_ident("crate"),
+                Visibility::Inherited => false,
             };
-            if rename.ident == "crate" {
-                self.crate_aliases.push(&rename.rename);
+            imports.extend(Import::leaves(&import.tree, Vec::new(), public));
+        }
+        for import in &imports {
+            let Some(name) = import.binding else { continue };
+            self.scope.bind(name, &import.parts);
+            if matches!(import.parts.as_slice(), [root] if *root == "crate") {
+                self.crate_aliases.push(name);
             }
+        }
+        for import in imports {
+            self.record_import(import);
         }
     }
 
     // 同名の外部クレートや子モジュールを内部のトップレベルモジュールと区別する。
     fn target(&self, parts: impl Iterator<Item = &'ast Ident>) -> Option<&'ast Ident> {
-        let mut depth = self.depth;
+        let mut depth = self.owner.len();
         for (index, part) in parts.enumerate() {
             match part.to_string().as_str() {
                 "crate" => depth = 0,
@@ -64,39 +81,69 @@ impl<'ast> References<'ast> {
         None
     }
 
-    fn import(&mut self, tree: &'ast UseTree, mut prefix: Vec<&'ast Ident>) {
-        let binding = match tree {
-            UseTree::Path(path) => {
-                prefix.push(&path.ident);
-                return self.import(&path.tree, prefix);
+    fn record_import(&mut self, import: Import<'ast>) {
+        let binding = import.binding.filter(|_| !self.in_block).map(|ident| {
+            let name = ident.unraw().to_string();
+            if import.public {
+                ImportBinding::Export(name)
+            } else {
+                ImportBinding::Local(name)
             }
-            UseTree::Group(group) => {
-                for item in &group.items {
-                    self.import(item, prefix.clone());
-                }
-                return;
-            }
-            UseTree::Name(name) => {
-                prefix.push(&name.ident);
-                Some(&name.ident)
-            }
-            UseTree::Rename(rename) => {
-                prefix.push(&rename.ident);
-                Some(&rename.rename)
-            }
-            UseTree::Glob(_) => None,
-        };
-        let Some(target) = self.target(prefix.into_iter()) else {
+        });
+        self.paths
+            .extend(self.scope.access(self.owner, &import.parts, binding));
+        let Some(target) = self.target(import.parts.into_iter()) else {
             return;
         };
         self.targets.push(target);
-        let at_crate_root = self.depth == 0 && !self.in_block;
+        let at_crate_root = self.owner.is_empty() && !self.in_block;
         if at_crate_root {
-            if let Some(name) = binding {
+            if let Some(name) = import.binding {
                 self.root_imports
                     .insert(name.unraw().to_string(), target.unraw().to_string());
             }
         }
+    }
+}
+
+struct Import<'ast> {
+    parts: Vec<&'ast Ident>,
+    binding: Option<&'ast Ident>,
+    public: bool,
+}
+
+impl<'ast> Import<'ast> {
+    fn leaves(tree: &'ast UseTree, mut parts: Vec<&'ast Ident>, public: bool) -> Vec<Self> {
+        let binding = match tree {
+            UseTree::Path(path) => {
+                parts.push(&path.ident);
+                return Self::leaves(&path.tree, parts, public);
+            }
+            UseTree::Group(group) => {
+                return group
+                    .items
+                    .iter()
+                    .flat_map(|item| Self::leaves(item, parts.clone(), public))
+                    .collect();
+            }
+            UseTree::Name(name) if name.ident == "self" => parts.last().copied(),
+            UseTree::Name(name) => {
+                parts.push(&name.ident);
+                Some(&name.ident)
+            }
+            UseTree::Rename(rename) => {
+                if rename.ident != "self" {
+                    parts.push(&rename.ident);
+                }
+                (rename.rename != "_").then_some(&rename.rename)
+            }
+            UseTree::Glob(_) => None,
+        };
+        vec![Self {
+            parts,
+            binding,
+            public,
+        }]
     }
 }
 
@@ -119,28 +166,36 @@ impl<'ast> Visit<'ast> for References<'ast> {
     }
 
     fn visit_block(&mut self, block: &'ast Block) {
+        let has_imports = block
+            .stmts
+            .iter()
+            .any(|stmt| matches!(stmt, Stmt::Item(Item::Use(_))));
+        if !has_imports {
+            return visit::visit_block(self, block);
+        }
         let outer = self.crate_aliases.len();
         let was_in_block = std::mem::replace(&mut self.in_block, true);
-        self.register_aliases(block.stmts.iter().filter_map(|stmt| match stmt {
+        let outer_scope = self.scope.clone();
+        self.register_imports(block.stmts.iter().filter_map(|stmt| match stmt {
             Stmt::Item(item) => Some(item),
             _ => None,
         }));
         visit::visit_block(self, block);
+        self.scope = outer_scope;
         self.crate_aliases.truncate(outer);
         self.in_block = was_in_block;
-    }
-
-    fn visit_item_use(&mut self, item: &'ast ItemUse) {
-        let is_internal = in_production(&item.attrs) && item.leading_colon.is_none();
-        if is_internal {
-            self.import(&item.tree, Vec::new());
-        }
     }
 
     fn visit_path(&mut self, path: &'ast Path) {
         if path.leading_colon.is_none() {
             let parts = path.segments.iter().map(|part| &part.ident);
-            self.targets.extend(self.target(parts));
+            self.targets.extend(self.target(parts.clone()));
+            if path.segments.len() > 1 {
+                self.paths.extend(
+                    self.scope
+                        .access(self.owner, &parts.collect::<Vec<_>>(), None),
+                );
+            }
         }
         visit::visit_path(self, path);
     }
