@@ -28,7 +28,7 @@ PLM は複数の AI 開発環境でプラグインの導入・変換・同期を
 cargo run -- --help
 cargo fmt --all -- --check
 cargo check --locked
-cargo clippy --locked -- -D warnings
+make lint                              # モジュール依存の検査と Clippy
 cargo build --locked
 bash harness/githooks/test-cli.sh        # ビルドして実行ファイルを指定し、全テストを実行
 bash harness/githooks/set-hooks-path.sh  # クローンごとに一度

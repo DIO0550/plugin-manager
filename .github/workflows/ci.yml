@@ -69,7 +69,8 @@ jobs:
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - run: cargo clippy -- -D warnings
+      - name: Check module dependencies and run Clippy
+        run: make lint
 
   test:
     name: Test

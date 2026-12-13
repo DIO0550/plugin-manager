@@ -259,8 +259,8 @@ src/
 
 ## モジュール間の依存チェック
 
-リポジトリ直下で `cargo test --locked --test architecture` を実行します。
-[統合テスト](../../tests/architecture.rs) は pre-push と CI の通常の `cargo test` でも動きます。
+リポジトリ直下の `make lint-architecture` で [統合テスト](../../tests/architecture.rs)（`cargo test --locked --test architecture`）を実行します。
+通常の `make lint` では Clippy の前にこの検査が走ります。[エージェントのフック](../../harness/README.md#エージェントの依存検査)、[pre-push と CI](../../harness/githooks/README.md) でも同じルールを使います。
 
 | 参照元 | 制約 |
 | --- | --- |
