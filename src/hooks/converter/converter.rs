@@ -58,6 +58,7 @@ pub struct ConvertOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConversionWarning {
     UnsupportedEvent { event: String },
+    UnsupportedMatcher { event: String, tool: String },
     UnsupportedHookType { hook_type: String, event: String },
     RemovedField { field: String, reason: String },
     PromptAgentHookStub { event: String, hook_type: String },
@@ -72,6 +73,12 @@ impl fmt::Display for ConversionWarning {
                     f,
                     "Event '{}' is not supported by the target hook format and was excluded",
                     event
+                )
+            }
+            ConversionWarning::UnsupportedMatcher { event, tool } => {
+                write!(
+                    f,
+                    "Unsupported matcher alternative {tool:?} for event '{event}' was excluded"
                 )
             }
             ConversionWarning::UnsupportedHookType { hook_type, event } => {
@@ -140,13 +147,13 @@ pub(crate) trait EventMap {
 
 /// Layer 1b: Tool name mapping (optional).
 pub(crate) trait ToolMap {
-    /// Convert a Claude Code tool name to the target tool name.
-    /// Unknown tools are passed through.
-    ///
-    /// # Arguments
-    ///
-    /// * `tool` - Claude Code tool name to translate.
-    fn map_tool(&self, tool: &str) -> String;
+    /// matcher を選択肢に分解せず原文のまま残すかを返す。
+    fn preserves_matcher_pattern(&self, _pattern: &str) -> bool {
+        false
+    }
+
+    /// matcher の選択肢を変換し、対応できない場合は `None` を返す。
+    fn map_tool<'a>(&self, tool: &'a str) -> Option<&'a str>;
 }
 
 /// Layer 2: Key name/field conversion within a hook definition.
@@ -486,10 +493,7 @@ fn convert_event_hooks(
     Ok(Value::Object(output))
 }
 
-/// Convert matcher groups while preserving the Claude Code/Codex nested shape.
-///
-/// This is used for Codex, whose native `hooks.json` format keeps event values
-/// as arrays of matcher groups containing `hooks[]`.
+/// Codex と Antigravity の対象イベントで matcher グループを維持する。
 fn preserve_matcher_groups(
     groups: &Value,
     event: &str,
@@ -543,6 +547,15 @@ fn preserve_matcher_groups(
             }
         };
 
+        let mut converted_group = group_obj.clone();
+        if let Some(pattern) = matcher {
+            let Some(mapped) = out.map_matcher_pattern(pattern, layers.tool_map.as_deref(), event)
+            else {
+                continue;
+            };
+            converted_group.insert("matcher".to_string(), Value::from(mapped));
+        }
+
         let mut converted_hooks = Vec::new();
         for hook in hooks {
             if let Some(converted) = convert_hook_definition(hook, matcher, event, layers, out)? {
@@ -554,12 +567,7 @@ fn preserve_matcher_groups(
             continue;
         }
 
-        let mut converted_group = group_obj.clone();
         converted_group.insert("hooks".to_string(), Value::Array(converted_hooks));
-        if let Some(m) = matcher {
-            let mapped = map_matcher_pattern(m, layers.tool_map.as_deref());
-            converted_group.insert("matcher".to_string(), Value::from(mapped));
-        }
         result.push(Value::Object(converted_group));
     }
 
@@ -625,7 +633,17 @@ fn flatten_matchers(
             }
         }
 
-        let mapped_matcher = matcher.map(|m| map_matcher_pattern(m, layers.tool_map.as_deref()));
+        let mapped_matcher = if let Some(pattern) =
+            matcher.filter(|_| layers.attach_matcher_to_entries)
+        {
+            let Some(mapped) = out.map_matcher_pattern(pattern, layers.tool_map.as_deref(), event)
+            else {
+                continue;
+            };
+            Some(mapped)
+        } else {
+            None
+        };
 
         for hook in hooks {
             // When attaching matcher to JSON entries, do not also embed it in
@@ -638,12 +656,8 @@ fn flatten_matchers(
             if let Some(mut converted) =
                 convert_hook_definition(hook, script_matcher, event, layers, out)?
             {
-                if layers.attach_matcher_to_entries {
-                    if let Some(ref mapped) = mapped_matcher {
-                        if let Some(obj) = converted.as_object_mut() {
-                            obj.insert("matcher".to_string(), Value::from(mapped.as_str()));
-                        }
-                    }
+                if let (Some(mapped), Some(obj)) = (&mapped_matcher, converted.as_object_mut()) {
+                    obj.insert("matcher".to_string(), Value::from(mapped.as_str()));
                 }
                 result.push(converted);
             }
@@ -653,23 +667,35 @@ fn flatten_matchers(
     Ok(result)
 }
 
-/// Map Claude Code tool names inside a matcher pattern to target tool names.
-///
-/// Splits on `|` (Claude Code's common alternation form such as `Write|Edit`)
-/// and maps each segment via `ToolMap`. Complex regex beyond simple
-/// alternation is passed through segment-wise best-effort.
-fn map_matcher_pattern(pattern: &str, tool_map: Option<&dyn ToolMap>) -> String {
-    let Some(tool_map) = tool_map else {
-        return pattern.to_string();
-    };
-    let mut parts = Vec::new();
-    for part in pattern.split('|') {
-        let mapped = tool_map.map_tool(part.trim());
-        if !parts.iter().any(|existing| existing == &mapped) {
-            parts.push(mapped);
+impl ConvertOutput<'_> {
+    /// `|` 区切りの選択肢を初出順に変換し、全て除外したときはグループを省くため `None` を返す。
+    fn map_matcher_pattern(
+        &mut self,
+        pattern: &str,
+        tool_map: Option<&dyn ToolMap>,
+        event: &str,
+    ) -> Option<String> {
+        let Some(tool_map) = tool_map else {
+            return Some(pattern.to_string());
+        };
+        if tool_map.preserves_matcher_pattern(pattern) {
+            return Some(pattern.to_string());
         }
+        let mut parts = Vec::new();
+        for part in pattern.split('|').map(str::trim) {
+            let Some(mapped) = tool_map.map_tool(part) else {
+                self.warnings.push(ConversionWarning::UnsupportedMatcher {
+                    event: event.to_string(),
+                    tool: part.to_string(),
+                });
+                continue;
+            };
+            if !parts.contains(&mapped) {
+                parts.push(mapped);
+            }
+        }
+        (!parts.is_empty()).then(|| parts.join("|"))
     }
-    parts.join("|")
 }
 
 /// Insert `bash` script path and `type: "command"` into a mapped hook value.

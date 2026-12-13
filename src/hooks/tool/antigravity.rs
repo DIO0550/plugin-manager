@@ -12,22 +12,17 @@ pub(crate) const ANTIGRAVITY_TOOL_ENTRIES: &[ToolBridge] = &[
     },
     ToolBridge {
         claude_code_tools: &[HookTool::Read],
-        target_name: "view_file",
+        target_name: "read_file",
         representative_index: 0,
     },
     ToolBridge {
         claude_code_tools: &[HookTool::Write],
-        target_name: "write_to_file",
+        target_name: "write_file",
         representative_index: 0,
     },
     ToolBridge {
         claude_code_tools: &[HookTool::Edit],
-        target_name: "replace_file_content",
-        representative_index: 0,
-    },
-    ToolBridge {
-        claude_code_tools: &[HookTool::MultiEdit],
-        target_name: "multi_replace_file_content",
+        target_name: "edit_file",
         representative_index: 0,
     },
     ToolBridge {
@@ -41,11 +36,6 @@ pub(crate) const ANTIGRAVITY_TOOL_ENTRIES: &[ToolBridge] = &[
         representative_index: 0,
     },
     ToolBridge {
-        claude_code_tools: &[HookTool::WebFetch],
-        target_name: "read_url_content",
-        representative_index: 0,
-    },
-    ToolBridge {
         claude_code_tools: &[HookTool::Agent],
         target_name: "invoke_subagent",
         representative_index: 0,
@@ -55,12 +45,20 @@ pub(crate) const ANTIGRAVITY_TOOL_ENTRIES: &[ToolBridge] = &[
 pub(crate) struct AntigravityToolMap;
 
 impl ToolMap for AntigravityToolMap {
-    fn map_tool(&self, tool: &str) -> String {
+    fn preserves_matcher_pattern(&self, pattern: &str) -> bool {
+        // エスケープ・文字クラス・グループ内の | を分解すると正規表現の意味が変わる。
+        pattern == "*" || pattern.contains(['\\', '[', '('])
+    }
+
+    fn map_tool<'a>(&self, tool: &'a str) -> Option<&'a str> {
         let trimmed = tool.trim();
-        let hook_tool = HookTool::from_str(trimmed);
-        match to_target_tool(ANTIGRAVITY_TOOL_ENTRIES, &hook_tool) {
-            Some(target) => target.to_string(),
-            None => trimmed.to_string(),
+        if matches!(trimmed, "" | "*") {
+            return None;
         }
+        let hook_tool = HookTool::from_str(trimmed);
+        if matches!(hook_tool, HookTool::Other(_)) {
+            return Some(trimmed);
+        }
+        to_target_tool(ANTIGRAVITY_TOOL_ENTRIES, &hook_tool)
     }
 }

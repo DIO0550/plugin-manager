@@ -264,7 +264,7 @@ fn deploy_one(
     import_registry: &mut ImportRegistry,
 ) -> DeployOutcome {
     match deployment.execute() {
-        Ok(_result) => {
+        Ok(result) => {
             println!(
                 "  + {} {}: {} -> {}",
                 target.name(),
@@ -272,6 +272,7 @@ fn deploy_one(
                 deployment.name(),
                 deployment.path().display()
             );
+            super::print_matcher_warnings(&result);
 
             let target_kind = target.kind();
             let placement_ctx = PlacementContext {

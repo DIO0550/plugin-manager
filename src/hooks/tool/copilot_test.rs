@@ -11,15 +11,15 @@ use std::collections::HashMap;
 #[test]
 fn test_copilot_tool_map_forward_all_known() {
     let map = CopilotToolMap;
-    assert_eq!(map.map_tool("Bash"), "bash");
-    assert_eq!(map.map_tool("Read"), "view");
-    assert_eq!(map.map_tool("Write"), "create");
-    assert_eq!(map.map_tool("Edit"), "edit");
-    assert_eq!(map.map_tool("MultiEdit"), "edit");
-    assert_eq!(map.map_tool("Glob"), "glob");
-    assert_eq!(map.map_tool("Grep"), "grep");
-    assert_eq!(map.map_tool("WebFetch"), "web_fetch");
-    assert_eq!(map.map_tool("Agent"), "task");
+    assert_eq!(map.map_tool("Bash"), Some("bash"));
+    assert_eq!(map.map_tool("Read"), Some("view"));
+    assert_eq!(map.map_tool("Write"), Some("create"));
+    assert_eq!(map.map_tool("Edit"), Some("edit"));
+    assert_eq!(map.map_tool("MultiEdit"), Some("edit"));
+    assert_eq!(map.map_tool("Glob"), Some("glob"));
+    assert_eq!(map.map_tool("Grep"), Some("grep"));
+    assert_eq!(map.map_tool("WebFetch"), Some("web_fetch"));
+    assert_eq!(map.map_tool("Agent"), Some("task"));
 }
 
 // ============================================================================
@@ -39,9 +39,9 @@ fn test_copilot_tool_map_n_to_1() {
 #[test]
 fn test_copilot_tool_map_forward_passthrough() {
     let map = CopilotToolMap;
-    assert_eq!(map.map_tool("mcp__server__tool"), "mcp__server__tool");
-    assert_eq!(map.map_tool("WebSearch"), "WebSearch");
-    assert_eq!(map.map_tool("UnknownTool"), "UnknownTool");
+    assert_eq!(map.map_tool("mcp__server__tool"), Some("mcp__server__tool"));
+    assert_eq!(map.map_tool("WebSearch"), Some("WebSearch"));
+    assert_eq!(map.map_tool("UnknownTool"), Some("UnknownTool"));
 }
 
 // ============================================================================
@@ -51,8 +51,8 @@ fn test_copilot_tool_map_forward_passthrough() {
 #[test]
 fn test_copilot_tool_map_forward_whitespace() {
     let map = CopilotToolMap;
-    assert_eq!(map.map_tool(" Bash "), "bash");
-    assert_eq!(map.map_tool("  Read  "), "view");
+    assert_eq!(map.map_tool(" Bash "), Some("bash"));
+    assert_eq!(map.map_tool("  Read  "), Some("view"));
 }
 
 // ============================================================================
@@ -62,7 +62,7 @@ fn test_copilot_tool_map_forward_whitespace() {
 #[test]
 fn test_copilot_tool_map_forward_empty() {
     let map = CopilotToolMap;
-    assert_eq!(map.map_tool(""), "");
+    assert_eq!(map.map_tool(""), Some(""));
 }
 
 // ============================================================================
@@ -113,8 +113,8 @@ fn test_copilot_tool_map_round_trip() {
         "Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "Agent",
     ];
     for tool in &tools {
-        let copilot = map.map_tool(tool);
-        let back = map.reverse_map_tool(&copilot);
+        let copilot = map.map_tool(tool).unwrap();
+        let back = map.reverse_map_tool(copilot);
         assert_eq!(*tool, back, "Round-trip failed for {}", tool);
     }
 }
