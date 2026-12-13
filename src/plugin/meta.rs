@@ -1,5 +1,5 @@
 pub(crate) mod manifest;
-pub(crate) mod manifest_resolve;
+mod manifest_resolve;
 #[allow(clippy::module_inception)]
 mod meta;
 pub(crate) mod version;

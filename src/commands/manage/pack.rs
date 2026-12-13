@@ -3,7 +3,7 @@
 //! コンポーネントまたはプラグインを配布用 ZIP にパッケージ化する。
 
 use crate::parser::frontmatter::parse_frontmatter;
-use crate::plugin::meta::manifest_resolve::{has_manifest, resolve_manifest_path};
+use crate::plugin::meta::{has_manifest, resolve_manifest_path};
 use crate::plugin::PluginManifest;
 use clap::Parser;
 use serde::Deserialize;

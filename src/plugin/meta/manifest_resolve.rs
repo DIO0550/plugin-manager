@@ -21,8 +21,7 @@ const MANIFEST_PATHS: &[&str] = &[".claude-plugin/plugin.json", "plugin.json"];
 /// マニフェストファイルのパス、見つからない場合は None
 ///
 /// # Visibility
-/// Infrastructure内部関数。外部（TUI/CLI）からは直接呼ばず、
-/// `PackageCache::load_manifest()` や `has_manifest()` を経由して使用する。
+/// `plugin::meta` から再公開し、キャッシュと `plm pack` で同じ探索順を使う。
 pub(crate) fn resolve_manifest_path(plugin_dir: &Path) -> Option<PathBuf> {
     for candidate in MANIFEST_PATHS {
         let path = plugin_dir.join(candidate);
@@ -38,7 +37,7 @@ pub(crate) fn resolve_manifest_path(plugin_dir: &Path) -> Option<PathBuf> {
 /// # Arguments
 ///
 /// * `plugin_dir` - Plugin root directory to check for a manifest.
-pub fn has_manifest(plugin_dir: &Path) -> bool {
+pub(crate) fn has_manifest(plugin_dir: &Path) -> bool {
     resolve_manifest_path(plugin_dir).is_some()
 }
 
